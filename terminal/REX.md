@@ -228,6 +228,13 @@ observations, not settled advice.
   "Move Tab to New Window" opens another app window, not a new session. Starting
   again in the destination loses terminal state and scrollback. See the tracked
   cross-session movement request below.
+- **⌘W closes the focused pane, else the tab, else the window** (the `client.close`
+  action). It asks first only when a program other than the shell is running
+  ("claude is still running"). A pane with just a shell closes right away
+  (tested by chrismo, 2026-11-23). There's no setting to turn the prompt off;
+  exit Claude first (⌃D) to skip it. Work didn't seem to prompt, which is either
+  idle shells being closed there or a different Rex build (home: Beta 0.1.0
+  build 1996). Not yet checked at work.
 
 ## Default directory for new windows
 
