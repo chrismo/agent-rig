@@ -1,6 +1,6 @@
 # agent-rig
 
-Opinionated customizations for [Claude Code](https://docs.anthropic.com/en/docs/claude-code) — agents, skills, a SuperDB-powered two-line statusline, a Ghostty tab-status system, and an installer to wire it all up.
+Opinionated customizations for [Claude Code](https://docs.anthropic.com/en/docs/claude-code) — agents, skills, a SuperDB-powered two-line statusline, and an installer to wire it all up.
 
 ## What's here
 
@@ -130,26 +130,9 @@ Monitor the log in a separate terminal:
 watch -n1 tail -n 20 ~/.claude/logs/dedicated-tools-hook.sup
 ```
 
-### `tab-status/`
-
-Visual status indicators in Ghostty terminal tab titles for multi-Claude workflows. Colored circle emojis show what each Claude session is doing:
-
-| Status | Emoji | Meaning |
-|--------|-------|---------|
-| active | 🟢 | Claude is working |
-| waiting | 🟡 | Needs your input (permission prompt) |
-| idle | ⚪ | Done, your turn |
-| pr | 🟣 | PR is open; return after review/merge to clean up |
-| paused | 🔵 | Parked manually |
-| blocked | 🔴 | Can't proceed |
-
-Driven by Claude hooks that fire on prompt submit, permission request, tool use, and stop events. Includes a manual override system so you can park tabs without hooks clobbering the status.
-
-See `tab-status/tab-status.md` for detailed flow diagrams.
-
 ### `terminal/`
 
-Terminal configs: `ghostty/` (Ghostty/Moestty config and icon) and `rex/init.lua` (Rex keybindings, mirroring the Ghostty split and tab keys; notes in `terminal/REX.md`). The installer links every file under `terminal/<app>/` into `$XDG_CONFIG_HOME/<app>/` (default `~/.config/`), and `tab-status/set-title.sh` to `~/.config/ghostty/set-title.sh`. A real file already at a destination is left alone and reported. These moved here from brain's `xdg/` on 2026-10-30.
+Terminal configs: `ghostty/` (Ghostty/Moestty config and icon) and `rex/init.lua` (Rex keybindings, mirroring the Ghostty split and tab keys; notes in `terminal/REX.md`). The installer links every file under `terminal/<app>/` into `$XDG_CONFIG_HOME/<app>/` (default `~/.config/`). A real file already at a destination is left alone and reported. These moved here from brain's `xdg/` on 2026-10-30.
 
 ### `install/`
 
@@ -255,7 +238,7 @@ reason the pi install is gated.
 
 ## Install
 
-Prerequisites: [SuperDB](https://superdb.org) for the statusline, [Ghostty](https://ghostty.org) for tab-status.
+Prerequisites: [SuperDB](https://superdb.org) for the statusline.
 
 ```bash
 # Install super
@@ -269,7 +252,7 @@ cd agent-rig
 
 The installer:
 1. Configures `~/.claude/settings.json` with the statusline command
-2. Installs Claude hooks for tab-status (Ghostty tab colors)
+2. Installs Claude hooks that report session state to Rex's Activity filter (`bin/rex-status`; a no-op outside Rex)
 3. Installs the `PreToolUse` hook to enforce dedicated tools and block compound Bash commands
 4. Installs `SessionStart` hooks to auto-enable sandbox on startup, resume, and clear
 5. Merges `permissions/{allow,deny}.sup` into `~/.claude/settings.json`
@@ -278,10 +261,7 @@ The installer:
 8. Symlinks agents into `~/.claude/agents/`
 9. Symlinks rules into `~/.claude/rules/`
 
-For tab-status to update your Ghostty tab titles, source `~/.config/ghostty/set-title.sh` (linked to `tab-status/set-title.sh`) from your `.zshrc` and ensure `tab-status` is on your PATH (the installer links it to `~/.local/bin/`).
-
 ## Dependencies
 
 - **[SuperDB](https://superdb.org)** (`super`) — powers the statusline's data extraction and formatting
-- **[Ghostty](https://ghostty.org)** — terminal emulator with tab title support (tab-status is Ghostty-specific)
 - **[hud](https://github.com/chrismo/hud)** (optional) — external status bar displayed on statusline line 2

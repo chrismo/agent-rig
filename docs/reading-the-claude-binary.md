@@ -74,10 +74,9 @@ Claude's own reader filters filenames on `/^\d+\.json$/`, liveness-checks with
 - `kind` is one of `interactive`, `bg`, `daemon`, `daemon-worker`.
 - `status` is one of `busy`, `shell`, `idle`, `waiting`.
 - `procStart` is written in UTC while `ps -o lstart=` prints local time, so the
-  two don't string-compare directly. Claude uses it to guard PID reuse;
-  `claude-tabs` deliberately doesn't.
+  two don't string-compare directly. Claude uses it to guard PID reuse.
 
-This replaced `pgrep` + `lsof` discovery in `bin/claude-tabs`, which could only
+This replaced `pgrep` + `lsof` discovery in `bin/claude-tabs` (deleted 2026-11-23), which could only
 pair a directory's transcripts to its sessions by mtime rank.
 
 **Self-identification needs no discovery.** Every session's environment already

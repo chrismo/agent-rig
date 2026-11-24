@@ -8,7 +8,7 @@ ROOT="$BATS_TEST_DIRNAME/.."
 
 super_scripts() {
   local f
-  git -C "$ROOT" ls-files -- bin hooks statusline install.sh tab-status shell lib |
+  git -C "$ROOT" ls-files -- bin hooks statusline install.sh shell lib |
     while IFS= read -r f; do
       [[ "$f" == *.bats || "$f" == *.md || "$f" == *.json ]] && continue
       head -1 "$ROOT/$f" | grep -qE '^#!.*(bash|sh)' || [[ "$f" == *.sh ]] || continue

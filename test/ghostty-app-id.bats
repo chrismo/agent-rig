@@ -9,12 +9,7 @@ bats_require_minimum_version 1.5.0
 ROOT="$BATS_TEST_DIRNAME/.."
 
 scripts() {
-  printf '%s\n' \
-    "$ROOT/bin/claude-tabs" \
-    "$ROOT/bin/claude-tabs.integration-test.sh" \
-    "$ROOT/bin/gt" \
-    "$ROOT/tab-status/tab-status" \
-    "$ROOT/tab-status/tab-status.integration-test.sh"
+  printf '%s\n' "$ROOT/bin/gt"
 }
 
 @test "no AppleScript names the Ghostty application" {

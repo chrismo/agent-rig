@@ -38,7 +38,8 @@ PermissionRequest and Stop hooks (`install.sh`). Confirmed: the session shows in
 Activity with a working animation, and a permission prompt shows as Blocked
 with "Claude needs permission".
 
-`tab-status` still sets titles only under Ghostty (389c1d0).
+`tab-status` and its Ghostty tab titles were retired 2026-11-23; Rex's Activity
+filter replaced them.
 
 ## Moestty features in Rex
 

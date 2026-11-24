@@ -78,36 +78,27 @@ echo ""
 # When retiring a hook event type from agent-rig, ADD it to the `drop` list so it
 # disappears from existing settings.json on next install.
 # SessionStart is replaced wholesale except Rex's own entry (`rex skill setup`).
-# tab-status --title sets the Ghostty tab title itself (resolves the pane's pts
-# and uses Ghostty's set_tab_title action via osascript). It must NOT redirect
-# to /dev/tty: hooks run with no controlling terminal, so opening /dev/tty fails
-# and the command would never execute.
-HOOK_CMD_PREFIX="tab-status --hook"
-TITLE_CMD="tab-status --title > /dev/null 2>&1 || true"
-# rex-status feeds Rex's Activity filter (OSC 7501); a no-op outside Rex.
-REX_CMD_PREFIX="rex-status"
-
 new_settings=$(
   super -J -c "values {...{hooks:{}}, ...this} | values {...this, hooks: {...this.hooks,
     UserPromptSubmit: [{
       matcher: '',
       hooks: [{
         type: 'command',
-        command: '${REX_CMD_PREFIX} working > /dev/null 2>&1; ${HOOK_CMD_PREFIX} engage > /dev/null; ${TITLE_CMD}'
+        command: 'rex-status working > /dev/null 2>&1 || true'
       }]
     }],
     PermissionRequest: [{
       matcher: '',
       hooks: [{
         type: 'command',
-        command: '${REX_CMD_PREFIX} blocked > /dev/null 2>&1; ${HOOK_CMD_PREFIX} waiting > /dev/null; ${TITLE_CMD}'
+        command: 'rex-status blocked > /dev/null 2>&1 || true'
       }]
     }],
     PostToolUse: [{
       matcher: '',
       hooks: [{
         type: 'command',
-        command: '${REX_CMD_PREFIX} working > /dev/null 2>&1; ${HOOK_CMD_PREFIX} active > /dev/null; ${TITLE_CMD}'
+        command: 'rex-status working > /dev/null 2>&1 || true'
       }]
     }, {
       matcher: 'Bash',
@@ -121,7 +112,7 @@ new_settings=$(
       matcher: '',
       hooks: [{
         type: 'command',
-        command: '${REX_CMD_PREFIX} done > /dev/null 2>&1; ${HOOK_CMD_PREFIX} stop > /dev/null; ${TITLE_CMD}'
+        command: 'rex-status done > /dev/null 2>&1 || true'
       }]
     }],
     PreToolUse: [{
@@ -486,7 +477,6 @@ if [[ -d "$PI_AGENT_DIR" ]] && [[ -f "$MCP_SHARED_SRC" ]]; then
 fi
 
 # Ghostty and Rex read $XDG_CONFIG_HOME/<app>/. A real file is never overwritten.
-# set-title.sh keeps its ghostty/ path because .zshrc sources it from there.
 XDG_CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}"
 link_config() {
   local src="$1" dest="$2"
@@ -503,7 +493,12 @@ for src in "$REPO_DIR"/terminal/*/*; do
   [[ -f "$src" ]] || continue
   link_config "$src" "$XDG_CONFIG/${src#"$REPO_DIR"/terminal/}"
 done
-link_config "$REPO_DIR/tab-status/set-title.sh" "$XDG_CONFIG/ghostty/set-title.sh"
+# Retired tab-status link. Delete once every machine has re-run.
+st_dest="$XDG_CONFIG/ghostty/set-title.sh"
+if [[ -L "$st_dest" ]] && [[ "$(readlink "$st_dest")" == "$REPO_DIR/tab-status/set-title.sh" ]]; then
+  rm "$st_dest"
+  echo "✓ Removed retired ghostty/set-title.sh link"
+fi
 echo ""
 
 # Install the portable simplify skill where Codex, Pi, and OpenCode discover
@@ -734,27 +729,6 @@ for cmd in agent-search agent-read claude-send claude-src work-context gt wt wt-
     echo "✓ Linked $cmd -> $LOCAL_BIN/"
   fi
 done
-
-# claude-tabs stays in the repo but is no longer installed.
-ct_dest="$LOCAL_BIN/claude-tabs"
-if [[ -L "$ct_dest" ]] && { [[ "$(readlink "$ct_dest")" == "$REPO_DIR/bin/claude-tabs" ]] || left_by_rename "$ct_dest"; }; then
-  rm "$ct_dest"
-  echo "✓ Removed claude-tabs link (no longer installed)"
-fi
-
-# tab-status lives in tab-status/ (not bin/) but is a user-facing command used
-# by the title hooks. Link it the same way so agent-rig owns
-# ~/.local/bin/tab-status — historically this symlink pointed at a stale copy
-# in the brain repo, so an existing (possibly cross-repo) symlink is replaced.
-ts_src="$REPO_DIR/tab-status/tab-status"
-ts_dest="$LOCAL_BIN/tab-status"
-if [[ -f "$ts_src" ]]; then
-  if [[ -L "$ts_dest" ]] || [[ -f "$ts_dest" ]]; then
-    rm "$ts_dest"
-  fi
-  ln -s "$ts_src" "$ts_dest"
-  echo "✓ Linked tab-status -> $LOCAL_BIN/"
-fi
 
 # Interpreter for `#!/usr/bin/env bash5` scripts (SIP rules out /usr/bin).
 # Homebrew's bin/ and opt/ paths, not the versioned Cellar one, survive upgrades;

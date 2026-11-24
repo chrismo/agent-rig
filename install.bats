@@ -88,7 +88,7 @@ settings_absent() {
   [[ "$paths" == *"~/.claude/logs"* ]] || false
   [[ "$paths" == *"~/.claude/contexts"* ]]
 
-  ! grep -q 'CLAUDE_AUTOCOMPACT_PCT_OVERRIDE' "$CLAUDE_DIR/settings.json"
+  ! grep -q 'CLAUDE_AUTOCOMPACT_PCT_OVERRIDE' "$CLAUDE_DIR/settings.json" || false
 
   local session_url
   session_url=$(settings_get 'this.attribution.sessionUrl')
@@ -201,19 +201,35 @@ EOF
   [ "$matcher" = "Bash" ]
 }
 
-@test "fresh install: tab status hooks, no claude-tabs save" {
+@test "fresh install: status hooks report to Rex only, no tab-status" {
   run_installer
   [ "$status" -eq 0 ]
   local count cmd
   count=$(settings_get 'len(this.hooks.Stop)')
   [ "$count" -eq 1 ]
-  ! grep -q 'claude-tabs' "$CLAUDE_DIR/settings.json"
+  ! grep -q 'claude-tabs' "$CLAUDE_DIR/settings.json" || false
+  ! grep -q 'tab-status' "$CLAUDE_DIR/settings.json" || false
 
   cmd=$(settings_get 'this.hooks.Stop[0].hooks[0].command')
-  [[ "$cmd" == *"tab-status --hook stop"* ]]
+  [[ "$cmd" == "rex-status done"* ]]
 
   cmd=$(settings_get 'this.hooks.UserPromptSubmit[0].hooks[0].command')
-  [[ "$cmd" == *"tab-status --hook engage"* ]]
+  [[ "$cmd" == "rex-status working"* ]]
+
+  cmd=$(settings_get 'this.hooks.PermissionRequest[0].hooks[0].command')
+  [[ "$cmd" == "rex-status blocked"* ]]
+
+  cmd=$(settings_get 'this.hooks.PostToolUse[0].hooks[0].command')
+  [[ "$cmd" == "rex-status working"* ]]
+}
+
+@test "upgrade: tab-status hook commands from an earlier install are replaced" {
+  cat > "$CLAUDE_DIR/settings.json" <<'EOF'
+{"hooks": {"Stop": [{"matcher": "", "hooks": [{"type": "command", "command": "rex-status done > /dev/null 2>&1; tab-status --hook stop > /dev/null; tab-status --title > /dev/null 2>&1 || true"}]}]}}
+EOF
+  run_installer
+  [ "$status" -eq 0 ]
+  ! grep -q 'tab-status' "$CLAUDE_DIR/settings.json"
 }
 
 # ── Permissions merge ──────────────────────────────────────────────────────────
@@ -449,7 +465,7 @@ EOF
   done
 
   ! grep -qx 'name: bash-reviewer' \
-      <(awk '/^---$/ { fm = !fm; next } fm' "$OPENCODE_CONFIG_DIR/agents/bash-reviewer.md")
+      <(awk '/^---$/ { fm = !fm; next } fm' "$OPENCODE_CONFIG_DIR/agents/bash-reviewer.md") || false
   grep -qx 'mode: subagent' "$OPENCODE_CONFIG_DIR/agents/bash-reviewer.md"
 
   grep -qx '  read: allow'    "$OPENCODE_CONFIG_DIR/agents/bash-reviewer.md"
@@ -700,8 +716,7 @@ OLD_CHECKOUT() { echo "$TEST_DIR/old/claude-rig"; }
 # ── Terminal configs ────────────────────────────────────────────────────────
 #
 # Ghostty and Rex configs moved here from brain/xdg (2026-10-30). Every file
-# under terminal/<app>/ links into $XDG_CONFIG_HOME/<app>/. set-title.sh keeps
-# its ~/.config/ghostty/ path because .zshrc sources it from there.
+# under terminal/<app>/ links into $XDG_CONFIG_HOME/<app>/.
 
 @test "terminal: ghostty and rex configs link to their repo sources" {
   run_installer
@@ -713,19 +728,27 @@ OLD_CHECKOUT() { echo "$TEST_DIR/old/claude-rig"; }
   done
 }
 
-@test "terminal: set-title.sh links to the tab-status copy" {
+@test "terminal: an earlier set-title.sh link into the repo is removed" {
+  mkdir -p "$XDG_CONFIG_HOME/ghostty"
+  ln -s "$BATS_TEST_DIRNAME/tab-status/set-title.sh" "$XDG_CONFIG_HOME/ghostty/set-title.sh"
   run_installer
   [ "$status" -eq 0 ]
-  [ "$(readlink "$XDG_CONFIG_HOME/ghostty/set-title.sh")" = "$BATS_TEST_DIRNAME/tab-status/set-title.sh" ]
+  [ ! -L "$XDG_CONFIG_HOME/ghostty/set-title.sh" ]
+}
+
+@test "terminal: a set-title.sh that is not ours is left alone" {
+  mkdir -p "$XDG_CONFIG_HOME/ghostty"
+  echo '# theirs' > "$XDG_CONFIG_HOME/ghostty/set-title.sh"
+  run_installer
+  [ "$status" -eq 0 ]
+  grep -q theirs "$XDG_CONFIG_HOME/ghostty/set-title.sh"
 }
 
 @test "terminal: a link into brain from an earlier install is replaced" {
   mkdir -p "$XDG_CONFIG_HOME/ghostty"
-  ln -s "$HOME/modev/brain/xdg/.config/ghostty/set-title.sh" "$XDG_CONFIG_HOME/ghostty/set-title.sh"
   ln -s "$HOME/modev/brain/xdg/.config/ghostty/config" "$XDG_CONFIG_HOME/ghostty/config"
   run_installer
   [ "$status" -eq 0 ]
-  [ "$(readlink "$XDG_CONFIG_HOME/ghostty/set-title.sh")" = "$BATS_TEST_DIRNAME/tab-status/set-title.sh" ]
   [ "$(readlink "$XDG_CONFIG_HOME/ghostty/config")" = "$BATS_TEST_DIRNAME/terminal/ghostty/config" ]
 }
 
@@ -753,7 +776,7 @@ OLD_CHECKOUT() { echo "$TEST_DIR/old/claude-rig"; }
   run_installer
   [ "$status" -eq 0 ]
   local source
-  for source in bin/ticket-sort bin/pi-sync bin/claude-src bin/wt-new bin/wt tab-status/tab-status; do
+  for source in bin/ticket-sort bin/pi-sync bin/claude-src bin/wt-new bin/wt; do
     [ -L "$LOCAL_BIN/${source##*/}" ]
     [ "$(readlink "$LOCAL_BIN/${source##*/}")" = "$BATS_TEST_DIRNAME/$source" ]
   done
@@ -765,7 +788,6 @@ OLD_CHECKOUT() { echo "$TEST_DIR/old/claude-rig"; }
   run_installer
   [ "$status" -eq 0 ]
   [ ! -L "$LOCAL_BIN/claude-tabs" ]
-  [ -f "$BATS_TEST_DIRNAME/bin/claude-tabs" ]
 }
 
 @test "bin: a claude-tabs not pointing into the repo is left alone" {
@@ -816,16 +838,12 @@ OLD_CHECKOUT() { echo "$TEST_DIR/old/claude-rig"; }
   [ ! -e "$LOCAL_BIN/wt-new.bats" ]
 }
 
-@test "bin: a stale tab-status symlink (e.g. to another repo) is replaced" {
-  # Models the brain takeover: an existing symlink pointing elsewhere must be
-  # repointed at agent-rig's copy.
+@test "bin: an earlier tab-status link is removed" {
   mkdir -p "$LOCAL_BIN"
-  ln -s "/some/other/repo/xdg/.local/bin/tab-status" "$LOCAL_BIN/tab-status"
+  ln -s "$BATS_TEST_DIRNAME/tab-status/tab-status" "$LOCAL_BIN/tab-status"
   run_installer
   [ "$status" -eq 0 ]
-  local target
-  target=$(readlink "$LOCAL_BIN/tab-status")
-  [[ "$target" == "$BATS_TEST_DIRNAME/tab-status/tab-status" ]]
+  [ ! -L "$LOCAL_BIN/tab-status" ]
 }
 
 @test "bin: dangling link for a command deleted from the repo is pruned" {

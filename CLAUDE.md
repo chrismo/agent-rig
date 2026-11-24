@@ -22,8 +22,9 @@ bats hooks/use-dedicated-tools.bats
 
 **The PR pipeline, sheepdog (`sd state`, `sd act`, `sd watch`, `sd config`),
 lives in its own repo**, `~/modev/sheepdog` (moved out 2026-10-13; named pr-tend
-until 2026-10-15), with its own `install.sh`. `tab-status` still reads the
-`<worktree>.pr` glyph file that `sd watch` writes.
+until 2026-10-15), with its own `install.sh`. `sd watch` still writes a
+`<worktree>.pr` glyph file for the retired `tab-status` (removed 2026-11-23);
+nothing here reads it now.
 
 **Not every suite here is bats.** `pi/footer.test.mjs` covers
 `pi/extensions/personal-footer.ts` and runs under `node:test`, because the

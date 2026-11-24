@@ -557,7 +557,7 @@ anything not matching `/^\d+\.json$/` is ignored.
 
 - A ref can be computed offline from a registry file — no roster call needed.
 - `sessionId` in the registry is the transcript UUID, so a PID maps to a
-  `.jsonl` without the mtime-rank guessing `claude-tabs` used to do.
+  `.jsonl` without the mtime-rank guessing `claude-tabs` (since deleted) used to do.
 - Any tool marking a session "messageable" from `messagingSocketPath` alone is
   making the optimistic claim above, and may disagree with `ListAgents`.
 - Delivery receipts are an unused capability: a sender can find out that a
