@@ -19,11 +19,13 @@ local function norm(key)
   return mode .. table.concat(parts, "+")
 end
 
-bindings, modes, actions = {}, {}, {}
+bindings, modes, actions, settings = {}, {}, {}, {}
 rex = {
   bind = function(key, action, args) bindings[norm(key)] = { action = action, args = args or {} } end,
   action = function(def) actions[def.name] = def end,
   mode = function(name, opts) modes[name] = opts or {} end,
+  set = function(key, value) settings[key] = value end,
+  match = { uuid = "<uuid>" },
 }
 dofile(dir .. "/init.lua")
 
@@ -136,6 +138,15 @@ LUA
     unbound("shift+cmd+pagedown")'
 }
 
+@test "pi resumes as pi --session <uuid>" {
+  check_bindings '
+    local rule = settings["resume.trust.pi"]
+    assert(rule, "no resume.trust.pi rule")
+    local c = rule.command
+    assert(#c == 3 and c[1] == "pi" and c[2] == "--session" and c[3] == rex.match.uuid,
+      "pi rule command is " .. table.concat(c, " "))'
+}
+
 # Runs session action $1 with direction $2 against stub sessions s1..s4, the
 # current one being $3. Prints the queued client actions and any session.move.
 run_session_action() {
@@ -146,6 +157,8 @@ local actions, out = {}, {}
 rex = {
   bind = function() end,
   mode = function() end,
+  set = function() end,
+  match = {},
   action = function(def) actions[def.name] = def end,
   client = { queue = function(n) out[#out + 1] = n end },
   -- Like Rex: session.list and session.move are server calls, not rex.session methods.
@@ -230,6 +243,8 @@ end
 rex = {
   bind = function() end,
   mode = function() end,
+  set = function() end,
+  match = {},
   action = function(def) actions[def.name] = def end,
   client = { queue = function(n, a) out[#out + 1] = n .. (a and a.name and ("(" .. a.name .. ")") or "") end },
   session = {

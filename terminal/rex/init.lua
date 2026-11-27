@@ -27,3 +27,8 @@ rex.bind("shift+alt+cmd+pageup", "client.tab.move.backward")
 rex.bind("shift+alt+cmd+pagedown", "client.tab.move.forward")
 rex.bind("shift+cmd+r", "client.tab.rename")
 rex.bind("shift+cmd+b", "client.tab.move_to_new_window")
+
+-- Server preview.25 lacks the documented built-in pi rule; drop this once it ships.
+rex.set("resume.trust.pi", {
+  command = { "pi", "--session", rex.match.uuid },
+})
