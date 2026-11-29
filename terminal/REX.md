@@ -41,6 +41,43 @@ with "Claude needs permission".
 `tab-status` and its Ghostty tab titles were retired 2026-11-23; Rex's Activity
 filter replaced them.
 
+## Pane names follow the agent session
+
+Each Claude or pi pane is labeled with the session's name when it has one, else
+the last part of its directory (`agent-rig`). Show Activity lists one row per
+pane, by that label, so a Claude and a pi in one tab stay apart. The tab takes
+the name too, but only while it still has Rex's default `Window 89abcdef`: the
+first agent in a fresh tab names it, and a tab named by hand (⇧⌘R) keeps its
+name. `bin/rex-pane-name` does both. Claude calls it from SessionStart and
+UserPromptSubmit (`rex-pane-name --claude`); pi from `pi/extensions/rex-pane.ts`
+on `session_start` and `session_info_changed`. Added 2026-11-27, after
+tab-status's Ghostty titles were retired.
+
+Why the pane label, from a two-pane probe tab on 2026-11-29 (preview.37 app),
+each pane with its own OSC 0 title, pane label and OSC 7501 `working` record:
+
+- Show Activity showed the two pane labels (seen by chrismo).
+- The tab, with no label, showed `Claude Code -`: a generated title from the
+  status record's `app`, not either terminal title. So per-pane terminal
+  titles reach neither place here.
+- Pane headers weren't checked.
+
+Details:
+
+- The Claude name is the registry's `name` when `nameSource` is `user` (set by
+  `/rename` or `--name`). A `derived` name like `agent-rig-d6` is ignored for the
+  launch dir. Only `kind: interactive` sessions rename, so a `claude -p` inside
+  a session leaves the pane alone. Contract row B5.
+- `/rename` fires no hook, so a Claude pane picks up the new name on the next
+  prompt. pi's `/name` applies at once. Both observed in throwaway tabs
+  2026-11-27, as was the SessionStart rename landing before the first prompt.
+- The `rex` calls run detached: the hook returns in about 70 ms. Relabeling with
+  the current label is a no-op server-side. An active bug, "High CPU usage when
+  setting a tab title", reports ~40 ms of app CPU per actual tab-label change;
+  the tab rule makes those rare.
+- Claude's own terminal title stays off (`CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1`,
+  hand-set in `~/.claude/settings.json`, a tab-status leftover).
+
 ## Moestty features in Rex
 
 | Moestty / Ghostty | Rex |

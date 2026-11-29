@@ -159,6 +159,24 @@ sys.exit(1 if bad else 0)
   [ "$status" -eq 0 ] || { echo "$output" >&2; return 1; }
 }
 
+@test "B5: records carry name and a user|derived nameSource" {
+  [ -d "$SESSIONS_DIR" ] || skip "no registry at $SESSIONS_DIR"
+  local f
+  f=$(ls -t "$SESSIONS_DIR"/*.json 2>/dev/null | head -1) || true
+  [ -n "$f" ] || skip "no live sessions to check"
+
+  run python3 -c "
+import json,sys
+d=json.load(open('$f'))
+bad=[]
+if not d.get('name'): bad.append(('name', d.get('name')))
+if d.get('nameSource') not in {'user','derived'}: bad.append(('nameSource', d.get('nameSource')))
+print('unexpected:', bad)
+sys.exit(1 if bad else 0)
+"
+  [ "$status" -eq 0 ] || { echo "$output" >&2; return 1; }
+}
+
 # --- C: transcripts, the widest-blast-radius surface ---------------------
 
 @test "C1: the projects directory encodes a worktree path as -Users-name-…" {

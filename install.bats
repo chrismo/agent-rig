@@ -117,7 +117,7 @@ EOF
   [ "$status" -eq 0 ]
   local count drift brief cmd matcher
   count=$(settings_get 'len(this.hooks.SessionStart)')
-  [ "$count" -eq 2 ]
+  [ "$count" -eq 3 ]
   drift=$(settings_get 'this.hooks.SessionStart[0].hooks[0].command')
   [[ "$drift" == *"internals-drift.sh"* ]] || false
   brief=$(settings_get 'this.hooks.SessionStart[1].hooks[0].command')
@@ -151,7 +151,7 @@ EOF
   # gone and both of ours are present.
   local count cmd matcher
   count=$(settings_get 'len(this.hooks.SessionStart)')
-  [ "$count" -eq 2 ]
+  [ "$count" -eq 3 ]
   cmd=$(settings_get 'this.hooks.SessionStart[0].hooks[0].command')
   [[ "$cmd" != *"/old/ensure-sandbox.sh"* ]] || false
   # And the rest of the settings survived the replacement.
@@ -175,7 +175,7 @@ EOF
   [ "$status" -eq 0 ]
   local count rex_count
   count=$(settings_get 'len(this.hooks.SessionStart)')
-  [ "$count" -eq 3 ]
+  [ "$count" -eq 4 ]
   rex_count=$(settings_get 'len([unnest this.hooks.SessionStart | unnest this.hooks | where grep("rex __internal", command)])')
   [ "$rex_count" -eq 1 ]
 }
@@ -221,6 +221,16 @@ EOF
 
   cmd=$(settings_get 'this.hooks.PostToolUse[0].hooks[0].command')
   [[ "$cmd" == "rex-status working"* ]]
+}
+
+@test "fresh install: Rex pane is named at session start and on each prompt" {
+  run_installer
+  [ "$status" -eq 0 ]
+  local cmd
+  cmd=$(settings_get 'this.hooks.SessionStart[2].hooks[0].command')
+  [[ "$cmd" == "rex-pane-name --claude"* ]] || false
+  cmd=$(settings_get 'this.hooks.UserPromptSubmit[1].hooks[0].command')
+  [[ "$cmd" == "rex-pane-name --claude"* ]]
 }
 
 @test "upgrade: tab-status hook commands from an earlier install are replaced" {
@@ -597,6 +607,13 @@ EOF
   [ "$status" -eq 0 ]
   [ -L "$PI_CODING_AGENT_DIR/extensions/personal-footer.ts" ]
   [ "$(readlink "$PI_CODING_AGENT_DIR/extensions/personal-footer.ts")" = "$BATS_TEST_DIRNAME/pi/extensions/personal-footer.ts" ]
+}
+
+@test "pi: Rex pane extension is linked alongside the footer" {
+  mkdir -p "$PI_CODING_AGENT_DIR"
+  run_installer
+  [ "$status" -eq 0 ]
+  [ "$(readlink "$PI_CODING_AGENT_DIR/extensions/rex-pane.ts")" = "$BATS_TEST_DIRNAME/pi/extensions/rex-pane.ts" ]
 }
 
 @test "pi: personal footer does not overwrite an unrelated extension" {

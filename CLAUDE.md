@@ -26,16 +26,17 @@ until 2026-10-15), with its own `install.sh`. `sd watch` still writes a
 `<worktree>.pr` glyph file for the retired `tab-status` (removed 2026-11-23);
 nothing here reads it now.
 
-**Not every suite here is bats.** `pi/footer.test.mjs` covers
-`pi/extensions/personal-footer.ts` and runs under `node:test`, because the
-extension is TypeScript loaded by pi rather than a shell script. A bats-only run
-skips it silently, so run it too when touching anything under `pi/extensions/`:
+**Not every suite here is bats.** `pi/footer.test.mjs` and `pi/rex-pane.test.mjs`
+cover `pi/extensions/` and run under `node:test`, because the extensions are
+TypeScript loaded by pi rather than shell scripts. A bats-only run skips them
+silently, so run them too when touching anything under `pi/extensions/`:
 
 ```bash
 cd pi && node --test footer.test.mjs     # 6/6 on node v24.3.0, 2026-10-04
+cd pi && node --test rex-pane.test.mjs    # 5/5, 2026-11-27; no pi on PATH needed
 ```
 
-It needs two things the bats suites do not: `pi` on `PATH` (the test resolves
+The footer suite needs two things the bats suites do not: `pi` on `PATH` (the test resolves
 `@earendil-works/pi-tui` out of the installed pi bundle, or `$PI_BIN` if set),
 and a node new enough to import `.ts` directly.
 

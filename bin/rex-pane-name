@@ -1,0 +1,50 @@
+#!/usr/bin/env bash5
+# rex-pane-name [NAME]   — label the Rex pane $REX_BLOCK NAME, else after $PWD's last part.
+# rex-pane-name --claude — from a Claude hook: the session's /rename name, else its launch dir.
+# A tab is renamed only while it has Rex's default label, so hand-named tabs keep theirs.
+# Tests: CLAUDE_SESSIONS_META_DIR overrides the registry, REX_PANE_NAME_FOREGROUND=1 stays attached.
+
+set -u
+
+[[ -n "${REX_BLOCK:-}" ]] || exit 0
+
+claude_name() {
+  local input sid
+  input=$(cat)
+  [[ "$input" =~ \"session_id\"[[:space:]]*:[[:space:]]*\"([A-Za-z0-9-]+)\" ]] || return 1
+  sid="${BASH_REMATCH[1]}"
+  super -f line -c "
+    where sessionId=='$sid' and kind=='interactive'
+    | head 1
+    | values nameSource=='user' ? name : regexp_replace(cwd, '.*/', '')
+  " "${CLAUDE_SESSIONS_META_DIR:-$HOME/.claude/sessions}"/*.json 2>/dev/null
+}
+
+if [[ "${1:-}" == --claude ]]; then
+  label=$(claude_name) || exit 0
+  [[ -n "$label" ]] || exit 0
+else
+  label="${1:-}"
+  [[ -n "$label" ]] || label="${PWD##*/}"
+fi
+
+rename() {
+  local window tab
+  rex block rename "$REX_BLOCK" "$label" >/dev/null 2>&1 || true
+
+  window=$(rex block inspect "$REX_BLOCK" --json 2>/dev/null |
+    super -f line -c 'values block.window_id' - 2>/dev/null) || return 0
+  [[ "$window" == window:* ]] || return 0
+  tab=$(rex window inspect -s "$REX_BLOCK" "$window" --json 2>/dev/null |
+    super -f line -c 'values label' - 2>/dev/null) || return 0
+  [[ "$tab" =~ ^Window\ [0-9a-f]{8}$ ]] || return 0
+  rex window rename -s "$REX_BLOCK" "$window" "$label" >/dev/null 2>&1 || true
+}
+
+if [[ -n "${REX_PANE_NAME_FOREGROUND:-}" ]]; then
+  rename
+else
+  rename </dev/null >/dev/null 2>&1 &
+  disown
+fi
+exit 0

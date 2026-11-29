@@ -59,6 +59,7 @@ asserting on one would fail for a rename that broke nothing.
 | B2 | Files are named `<pid>.json` | nothing¹ | The filename is how the PID is known. A rename breaks liveness checks. |
 | B3 | Records carry `pid`, `sessionId`, `cwd`, `kind`, `status`, `startedAt` | `agent-read` name map | Whichever field vanished — `sessionId` is the worst, it's the transcript join. |
 | B4 | `kind` ∈ `interactive\|bg\|daemon\|daemon-worker`, `status` ∈ `busy\|shell\|idle\|waiting` | status rendering¹ | A new value renders as garbage rather than crashing. Add it. |
+| B5 | Records carry `name` and `nameSource` ∈ `user\|derived`; `/rename` and `--name` write `user` at once | `rex-pane-name` | Rex panes stop picking up `/rename` names and fall back to the directory. Find where the user-set name moved (the transcript's `agent-name` record held it before). |
 
 ### R — runtime activation
 

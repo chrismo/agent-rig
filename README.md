@@ -252,7 +252,7 @@ cd agent-rig
 
 The installer:
 1. Configures `~/.claude/settings.json` with the statusline command
-2. Installs Claude hooks that report session state to Rex's Activity filter (`bin/rex-status`; a no-op outside Rex)
+2. Installs Claude hooks that report session state to Rex's Activity filter (`bin/rex-status`; a no-op outside Rex), and label each agent's Rex pane after the session or its directory (`bin/rex-pane-name`)
 3. Installs the `PreToolUse` hook to enforce dedicated tools and block compound Bash commands
 4. Installs `SessionStart` hooks to auto-enable sandbox on startup, resume, and clear
 5. Merges `permissions/{allow,deny}.sup` into `~/.claude/settings.json`

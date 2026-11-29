@@ -86,6 +86,12 @@ new_settings=$(
         type: 'command',
         command: 'rex-status working > /dev/null 2>&1 || true'
       }]
+    }, {
+      matcher: '',
+      hooks: [{
+        type: 'command',
+        command: 'rex-pane-name --claude > /dev/null 2>&1 || true'
+      }]
     }],
     PermissionRequest: [{
       matcher: '',
@@ -134,6 +140,12 @@ new_settings=$(
         type: 'command',
         command: '${LEMMA_BRIEF_HOOK}',
         timeout: 10
+      }]
+    }, {
+      matcher: '',
+      hooks: [{
+        type: 'command',
+        command: 'rex-pane-name --claude > /dev/null 2>&1 || true'
       }]
     }, ...[unnest this.hooks.SessionStart | where grep('rex __internal', this.hooks[0].command)]]
   }}" "$SETTINGS_FILE"
@@ -429,23 +441,24 @@ if [[ -d "$PI_AGENT_DIR" ]]; then
     ((keep)) || rm "$dest"
   done
 
-  # The personal footer extension, from the same gate: pi loads
+  # Our extensions (pi/extensions/*.ts), from the same gate: pi loads
   # <agent dir>/extensions/*.ts. Distinct variable names because the cleanup
-  # loop above owns $dest. Same rule as the skills — anything already at this
-  # path that is not our own link belongs to someone else and is reported.
-  footer_src="$REPO_DIR/pi/extensions/personal-footer.ts"
-  footer_dest="$PI_AGENT_DIR/extensions/personal-footer.ts"
-  mkdir -p "$(dirname "$footer_dest")"
-  if [[ -L "$footer_dest" ]] && [[ "$(readlink "$footer_dest")" == "$footer_src" ]]; then
-    :
-  elif left_by_rename "$footer_dest"; then
-    rm "$footer_dest"
-    ln -s "$footer_src" "$footer_dest"
-  elif [[ ! -e "$footer_dest" ]] && [[ ! -L "$footer_dest" ]]; then
-    ln -s "$footer_src" "$footer_dest"
-  else
-    echo "⚠ $footer_dest already exists — leaving it alone."
-  fi
+  # loop above owns $dest. Same rule as the skills — anything already at an
+  # extension's path that is not our own link belongs to someone else and is reported.
+  mkdir -p "$PI_AGENT_DIR/extensions"
+  for ext_src in "$REPO_DIR"/pi/extensions/*.ts; do
+    ext_dest="$PI_AGENT_DIR/extensions/$(basename "$ext_src")"
+    if [[ -L "$ext_dest" ]] && [[ "$(readlink "$ext_dest")" == "$ext_src" ]]; then
+      :
+    elif left_by_rename "$ext_dest"; then
+      rm "$ext_dest"
+      ln -s "$ext_src" "$ext_dest"
+    elif [[ ! -e "$ext_dest" ]] && [[ ! -L "$ext_dest" ]]; then
+      ln -s "$ext_src" "$ext_dest"
+    else
+      echo "⚠ $ext_dest already exists — leaving it alone."
+    fi
+  done
 
   echo "✓ Installed $pi_linked skill(s) for pi -> $PI_SKILLS_DEST"
   echo ""
@@ -718,7 +731,7 @@ fi
 # When adding a new user-facing command to bin/, add it here.
 LOCAL_BIN="${LOCAL_BIN:-$HOME/.local/bin}"
 mkdir -p "$LOCAL_BIN"
-for cmd in agent-search agent-read claude-send claude-src work-context gt wt wt-new ticket-sort kaomoji pi-sync rex-status; do
+for cmd in agent-search agent-read claude-send claude-src work-context gt wt wt-new ticket-sort kaomoji pi-sync rex-status rex-pane-name; do
   src="$REPO_DIR/bin/$cmd"
   dest="$LOCAL_BIN/$cmd"
   if [[ -f "$src" ]]; then
