@@ -11,4 +11,8 @@ export default function (pi: ExtensionAPI) {
 
   pi.on("session_start", async (_event, ctx) => namePane(pi.getSessionName(), ctx));
   pi.on("session_info_changed", async (event, ctx) => namePane(event.name, ctx));
+  // Other shutdown reasons are followed by a session_start that relabels.
+  pi.on("session_shutdown", async (event, ctx) => {
+    if (event.reason === "quit") await namePane(undefined, ctx);
+  });
 }

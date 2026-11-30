@@ -233,6 +233,27 @@ EOF
   [[ "$cmd" == "rex-pane-name --claude"* ]]
 }
 
+@test "fresh install: Rex pane is relabeled when the session ends" {
+  run_installer
+  [ "$status" -eq 0 ]
+  local cmd
+  cmd=$(settings_get 'this.hooks.SessionEnd[0].hooks[0].command')
+  [[ "$cmd" == "rex-pane-name --claude-end"* ]]
+}
+
+@test "upgrade: SessionEnd hooks of the user's own are kept, ours is not doubled" {
+  cat > "$CLAUDE_DIR/settings.json" <<'EOF'
+{"hooks": {"SessionEnd": [{"matcher": "", "hooks": [{"type": "command", "command": "my-own-cleanup"}]}]}}
+EOF
+  run_installer
+  [ "$status" -eq 0 ]
+  run_installer
+  [ "$status" -eq 0 ]
+  [ "$(settings_get 'len(this.hooks.SessionEnd)')" -eq 2 ]
+  [[ "$(settings_get 'this.hooks.SessionEnd[0].hooks[0].command')" == "rex-pane-name --claude-end"* ]]
+  [ "$(settings_get 'this.hooks.SessionEnd[1].hooks[0].command')" = "my-own-cleanup" ]
+}
+
 @test "upgrade: tab-status hook commands from an earlier install are replaced" {
   cat > "$CLAUDE_DIR/settings.json" <<'EOF'
 {"hooks": {"Stop": [{"matcher": "", "hooks": [{"type": "command", "command": "rex-status done > /dev/null 2>&1; tab-status --hook stop > /dev/null; tab-status --title > /dev/null 2>&1 || true"}]}]}}

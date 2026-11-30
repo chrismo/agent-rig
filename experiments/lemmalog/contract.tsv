@@ -10,6 +10,8 @@ B2	session_registry
 B3	session_registry	agent-read
 B4	session_registry	
 B5	session_registry	rex-pane-name
+H1	hook_inputs	rex-pane-name
+H2	hook_inputs	rex-pane-name
 R1	runtime_activation	consult,claude-send
 R2	runtime_activation	consult,claude-send
 E1	addressability	claude-send

@@ -45,19 +45,62 @@ filter replaced them.
 
 Each Claude or pi pane is labeled with the session's name when it has one, else
 the last part of its directory (`agent-rig`). Show Activity lists one row per
-pane, by that label, so a Claude and a pi in one tab stay apart. The tab takes
-the name too while it still has Rex's default `Window 89abcdef` or the pane's
-old name: the first agent in a fresh tab names it, a later rename of that agent
-carries over to the tab (added 2026-11-29), and a tab named by hand (⇧⌘R) keeps
-its name. `bin/rex-pane-name` does both.
+pane, by that label, so a Claude and a pi in one tab stay apart.
+`bin/rex-pane-name` does the labeling. Claude calls it from SessionStart and
+UserPromptSubmit (`--claude`), SessionEnd (`--claude-end`) and the statusline
+(`statusline/plugins.d/9.00-rex-pane`); pi from `pi/extensions/rex-pane.ts` on
+`session_start`, `session_info_changed` and `session_shutdown`. Added
+2026-11-27, after tab-status's Ghostty titles were retired; the tab rules
+widened 2026-11-29/30.
 
-Moving a pane between tabs (`rex block move`, probed 2026-11-29) changes no
-label: the pane keeps its name, both tabs keep theirs, and a tab whose last
-pane leaves closes. So a tab named after a pane that moved out keeps that stale
-name, since nothing tells it apart from a hand-picked one. Claude calls it from SessionStart and
-UserPromptSubmit (`rex-pane-name --claude`); pi from `pi/extensions/rex-pane.ts`
-on `session_start` and `session_info_changed`. Added 2026-11-27, after
-tab-status's Ghostty titles were retired.
+The tab takes the pane's new name when the tab's label is:
+
+- Rex's default `Window 89abcdef` (the last 8 hex of the window ID): the first
+  agent in a fresh tab names it.
+- the pane's old label, unless another pane in the tab still carries it: a
+  renamed agent takes its tab along, but a tab two same-named panes share stays.
+- the label of a pane now in a *different* tab: the pane the tab was named
+  after moved out, so the agent left behind claims the tab.
+
+Any other label counts as hand-picked (⇧⌘R) and stays. Pane labels have no
+hand-rename in the app (the keymap has only `client.tab.rename`), so the agent
+always owns its pane's label; `/rename` or pi's `/name` is how to set it.
+
+When the agent quits (Claude `/exit` or Ctrl-D, pi `/quit`) the pane goes back
+to its directory name, and the tab follows by the rules above. `/clear`,
+`/resume` and pi's session switches don't count as quitting.
+
+### Later, maybe: remember what we wrote
+
+Everything above is stateless: each run reads one `rex window ls` snapshot and
+decides from labels alone. That can't tell an auto-name from a hand-picked one
+once the pane it named is gone (closed rather than moved, or quit in a pane that
+then closed), so such a tab keeps the stale name. A small record of the labels
+`rex-pane-name` wrote, per tab and pane, would let it overwrite only its own
+labels and fix that. chrismo passed on state storage 2026-11-29; revisit if the
+stale-tab cases start to bite.
+
+### What was observed
+
+- **Moves** (`rex block move`, 2026-11-29): no label changes. The pane keeps
+  its name, both tabs keep theirs, and a tab closes when its last pane leaves.
+  Dragging a pane out to a new tab can't be done from the CLI and is untested;
+  a new tab would start on the default label, which the rules handle.
+- **Moved-out namesake** (2026-11-30): with a pane moved out of a two-pane tab,
+  a run from the pane left behind relabeled the tab; the destination tab kept
+  its name.
+- **`/rename`** fires no hook, but the statusline refreshes after it with
+  `session_name` set, and the plugin then labels pane and tab within ~2 s, no
+  prompt needed (2026-11-30). The plugin runs only for named sessions and takes
+  the name from the registry, like the hooks. Contract row H2.
+- **`/clear`** gives a new session ID but keeps the registry `name` and
+  `nameSource: user`, so the label survives it (2026-11-30).
+- **SessionEnd**: the registry record is already gone when the hook runs, so
+  `--claude-end` tells interactive (`CLAUDE_CODE_ENTRYPOINT=cli`) from
+  `claude -p` (`sdk-cli`, `reason: other`) by environment, and names the pane
+  after the hook's working directory, which was the launch directory. Detached
+  children survive Claude's exit. Contract row H1. Quit-relabels for Claude and
+  pi both observed 2026-11-30.
 
 Why the pane label, from a two-pane probe tab on 2026-11-29 (preview.37 app),
 each pane with its own OSC 0 title, pane label and OSC 7501 `working` record:
@@ -74,13 +117,13 @@ Details:
   `/rename` or `--name`). A `derived` name like `agent-rig-d6` is ignored for the
   launch dir. Only `kind: interactive` sessions rename, so a `claude -p` inside
   a session leaves the pane alone. Contract row B5.
-- `/rename` fires no hook, so a Claude pane picks up the new name on the next
-  prompt. pi's `/name` applies at once. Both observed in throwaway tabs
-  2026-11-27, as was the SessionStart rename landing before the first prompt.
-- The `rex` calls run detached: the hook returns in about 70 ms. Relabeling with
-  the current label is a no-op server-side. An active bug, "High CPU usage when
-  setting a tab title", reports ~40 ms of app CPU per actual tab-label change;
-  the tab rule makes those rare.
+- pi's `/name` applies at once, and the SessionStart rename lands before the
+  first prompt (both 2026-11-27).
+- The `rex` calls run detached: the hook returns in about 70 ms. A run that
+  changes nothing makes one `rex window ls` call (~30 ms) and no renames, which
+  matters since the statusline plugin runs on every refresh of a named session.
+  An active bug, "High CPU usage when setting a tab title", reports ~40 ms of
+  app CPU per actual tab-label change; the tab rules make those rare.
 - Claude's own terminal title stays off (`CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1`,
   hand-set in `~/.claude/settings.json`, a tab-status leftover).
 

@@ -119,6 +119,17 @@ mechanism.
 | C2 | Transcript lines are JSON objects with `.type` | every transcript reader | Rendering and filtering break wholesale. |
 | C3 | `user`/`assistant` records nest content under `.message.content` | `agent-read` rendering, usage scripts | Conversations render empty. |
 
+### H — hook and statusline inputs (source anchors)
+
+What Claude hands its hooks and statusline beyond the documented fields. Both
+rows observed on 2.1.332 on 2026-11-30; the anchors only show the strings are
+still in the bundle.
+
+| ID | Assumption | Relied on by | If it fails |
+|---|---|---|---|
+| H1 | Hooks run with `CLAUDE_CODE_ENTRYPOINT`: `cli` for an interactive session, `sdk-cli` for `claude -p` | `rex-pane-name --claude-end` | A quitting Claude no longer hands its pane back to the directory name. The registry can't stand in: its record is already gone by SessionEnd. |
+| H2 | Statusline input carries `session_name` (null until named) and refreshes after `/rename` | `statusline/plugins.d/9.00-rex-pane` | A `/rename` reaches the Rex pane on the next prompt instead of at once. Nothing else breaks. |
+
 ### D — the stamp
 
 | ID | Assumption | If it fails |

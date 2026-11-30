@@ -177,6 +177,17 @@ sys.exit(1 if bad else 0)
   [ "$status" -eq 0 ] || { echo "$output" >&2; return 1; }
 }
 
+# --- H: hook and statusline inputs --------------------------------------
+
+@test "H1: hooks can tell an interactive session from claude -p by entrypoint" {
+  assert_anchor 'CLAUDE_CODE_ENTRYPOINT'
+  assert_anchor 'sdk-cli'
+}
+
+@test "H2: statusline input still carries session_name" {
+  assert_anchor 'session_name'
+}
+
 # --- C: transcripts, the widest-blast-radius surface ---------------------
 
 @test "C1: the projects directory encodes a worktree path as -Users-name-…" {

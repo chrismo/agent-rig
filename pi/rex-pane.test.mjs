@@ -51,3 +51,15 @@ test('print mode leaves the tab alone', async () => {
   await fire('session_start');
   assert.deepEqual(calls, []);
 });
+
+test('quitting pi hands the pane back to the cwd', async () => {
+  const { calls, fire } = setup({ sessionName: 'refactor auth' });
+  await fire('session_shutdown', { reason: 'quit' });
+  assert.deepEqual(calls, [['rex-pane-name', [''], '/Users/x/modev/agent-rig']]);
+});
+
+test('switching sessions leaves the relabel to the next session_start', async () => {
+  const { calls, fire } = setup({ sessionName: 'refactor auth' });
+  for (const reason of ['new', 'resume', 'fork', 'reload']) await fire('session_shutdown', { reason });
+  assert.deepEqual(calls, []);
+});

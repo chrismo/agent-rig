@@ -13,12 +13,9 @@ setup() {
 #!/usr/bin/env bash
 echo "\$*" >> "$CALLS"
 case "\$1 \$2" in
-  "block rename") echo "\$4" > "$TEST_DIR/pane_label" ;;
-  "block inspect")
-    [[ -n "\${REX_STUB_NO_WINDOW:-}" ]] && exit 1
-    echo "{\"block\":{\"block_id\":\"block:b1\",\"label\":\"\$(cat "$TEST_DIR/pane_label")\",\"window_id\":\"window:w1\"}}" ;;
-  "window inspect")
-    echo "{\"window_id\":\"window:w1\",\"label\":\"\${REX_STUB_TAB_LABEL:-Window 2fb3a616}\"}" ;;
+  "window ls")
+    [[ -n "\${REX_STUB_NO_SNAPSHOT:-}" ]] && exit 1
+    printf '{"windows":['; paste -sd, "$TEST_DIR/tabs"; printf ']}\n' ;;
 esac
 EOF
   chmod +x "$TEST_DIR/bin/rex"
@@ -26,11 +23,28 @@ EOF
   export REX_BLOCK=block:b1
   export CLAUDE_SESSIONS_META_DIR="$TEST_DIR/sessions"
   export REX_PANE_NAME_FOREGROUND=1
-  echo shell > "$TEST_DIR/pane_label"
+  layout "w1|Window 2fb3a616|b1=shell"
 }
 
 teardown() {
   rm -rf "$TEST_DIR"
+}
+
+# layout "w1|tab label|b1=pane label,b2=pane label" ... — one argument per tab.
+layout() {
+  : > "$TEST_DIR/tabs"
+  local spec w t panes blocks pane
+  local -a p
+  for spec in "$@"; do
+    IFS='|' read -r w t panes <<<"$spec"
+    blocks=""
+    IFS=',' read -ra p <<<"$panes"
+    for pane in "${p[@]}"; do
+      blocks+="${blocks:+,}{\"block_id\":\"block:${pane%%=*}\",\"label\":\"${pane#*=}\"}"
+    done
+    printf '{"window_id":"window:%s","label":"%s","layers":[{"blocks":[%s]}]}\n' \
+      "$w" "$t" "$blocks" >> "$TEST_DIR/tabs"
+  done
 }
 
 pane_named() { grep '^block rename' "$CALLS" | sed 's/^block rename block:b1 //'; }
@@ -42,6 +56,7 @@ registry() { # sessionId cwd name nameSource kind
 }
 
 hook_input() { printf '{"session_id":"%s","cwd":"/somewhere/else"}' "$1"; }
+end_input() { printf '{"session_id":"%s","reason":"%s"}' "$1" "$2"; }
 
 @test "names the pane after the argument" {
   run "$REX_PANE_NAME" "refactor auth"
@@ -72,7 +87,7 @@ hook_input() { printf '{"session_id":"%s","cwd":"/somewhere/else"}' "$1"; }
 }
 
 @test "a tab that already has a name keeps it" {
-  export REX_STUB_TAB_LABEL=plimsoll
+  layout "w1|plimsoll|b1=shell"
   run "$REX_PANE_NAME" second
   [ "$status" -eq 0 ]
   [ "$(pane_named)" = "second" ]
@@ -80,8 +95,7 @@ hook_input() { printf '{"session_id":"%s","cwd":"/somewhere/else"}' "$1"; }
 }
 
 @test "a tab named after this pane follows the pane's rename" {
-  echo agent-rig > "$TEST_DIR/pane_label"
-  export REX_STUB_TAB_LABEL=agent-rig
+  layout "w1|agent-rig|b1=agent-rig"
   run "$REX_PANE_NAME" catch-up
   [ "$status" -eq 0 ]
   [ "$(pane_named)" = "catch-up" ]
@@ -89,12 +103,42 @@ hook_input() { printf '{"session_id":"%s","cwd":"/somewhere/else"}' "$1"; }
 }
 
 @test "a tab named after another pane keeps its name when this pane renames" {
-  echo agent-rig > "$TEST_DIR/pane_label"
-  export REX_STUB_TAB_LABEL=plimsoll
+  layout "w1|plimsoll|b1=agent-rig,b2=plimsoll"
   run "$REX_PANE_NAME" catch-up
   [ "$status" -eq 0 ]
   [ "$(pane_named)" = "catch-up" ]
   [ -z "$(tab_named)" ]
+}
+
+@test "a tab whose label another pane in it still carries stays put" {
+  layout "w1|agent-rig|b1=agent-rig,b2=agent-rig"
+  run "$REX_PANE_NAME" catch-up
+  [ "$status" -eq 0 ]
+  [ "$(pane_named)" = "catch-up" ]
+  [ -z "$(tab_named)" ]
+}
+
+@test "a tab named after a pane that moved to another tab is claimed" {
+  layout "w1|stream-bundles|b1=agent-rig,b2=shell" "w2|plimsoll|b3=stream-bundles"
+  run "$REX_PANE_NAME" agent-rig
+  [ "$status" -eq 0 ]
+  [ -z "$(pane_named)" ]
+  [ "$(tab_named)" = "agent-rig" ]
+}
+
+@test "a hand-named tab matching no pane anywhere keeps its name" {
+  layout "w1|auth work|b1=agent-rig,b2=shell" "w2|plimsoll|b3=stream-bundles"
+  run "$REX_PANE_NAME" catch-up
+  [ "$status" -eq 0 ]
+  [ "$(pane_named)" = "catch-up" ]
+  [ -z "$(tab_named)" ]
+}
+
+@test "nothing changed: one snapshot, no renames" {
+  layout "w1|catch-up|b1=catch-up"
+  run "$REX_PANE_NAME" catch-up
+  [ "$status" -eq 0 ]
+  [ "$(cat "$CALLS")" = "window ls -s block:b1 --json" ]
 }
 
 @test "outside Rex it does nothing" {
@@ -104,8 +148,16 @@ hook_input() { printf '{"session_id":"%s","cwd":"/somewhere/else"}' "$1"; }
   [ ! -s "$CALLS" ]
 }
 
-@test "no window found for the block: the pane is still named, the tab is not" {
-  export REX_STUB_NO_WINDOW=1
+@test "no snapshot from Rex: the pane is still named, the tab is not" {
+  export REX_STUB_NO_SNAPSHOT=1
+  run "$REX_PANE_NAME" anything
+  [ "$status" -eq 0 ]
+  [ "$(pane_named)" = "anything" ]
+  [ -z "$(tab_named)" ]
+}
+
+@test "the block is missing from the snapshot: the pane is still named, the tab is not" {
+  layout "w9|Window 2fb3a616|b9=shell"
   run "$REX_PANE_NAME" anything
   [ "$status" -eq 0 ]
   [ "$(pane_named)" = "anything" ]
@@ -143,6 +195,41 @@ hook_input() { printf '{"session_id":"%s","cwd":"/somewhere/else"}' "$1"; }
 @test "--claude: a non-interactive session leaves the pane alone" {
   registry s1 /Users/x/modev/sub bg-thing user bg
   run "$REX_PANE_NAME" --claude < <(hook_input s1)
+  [ "$status" -eq 0 ]
+  [ ! -s "$CALLS" ]
+}
+
+@test "--claude-end: on quit the pane falls back to the launch dir, and its tab follows" {
+  mkdir -p "$TEST_DIR/work/agent-rig"
+  cd "$TEST_DIR/work/agent-rig"
+  layout "w1|catch-up|b1=catch-up"
+  CLAUDE_CODE_ENTRYPOINT=cli run "$REX_PANE_NAME" --claude-end < <(end_input s1 prompt_input_exit)
+  [ "$status" -eq 0 ]
+  [ "$(pane_named)" = "agent-rig" ]
+  [ "$(tab_named)" = "agent-rig" ]
+}
+
+@test "--claude-end: /clear leaves the labels alone" {
+  CLAUDE_CODE_ENTRYPOINT=cli run "$REX_PANE_NAME" --claude-end < <(end_input s1 clear)
+  [ "$status" -eq 0 ]
+  [ ! -s "$CALLS" ]
+}
+
+@test "--claude-end: /resume leaves the labels alone" {
+  CLAUDE_CODE_ENTRYPOINT=cli run "$REX_PANE_NAME" --claude-end < <(end_input s1 resume)
+  [ "$status" -eq 0 ]
+  [ ! -s "$CALLS" ]
+}
+
+@test "--claude-end: a claude -p ending leaves the pane alone" {
+  CLAUDE_CODE_ENTRYPOINT=sdk-cli run "$REX_PANE_NAME" --claude-end < <(end_input s1 other)
+  [ "$status" -eq 0 ]
+  [ ! -s "$CALLS" ]
+}
+
+@test "--claude-end: no entrypoint at all, no rename" {
+  unset CLAUDE_CODE_ENTRYPOINT
+  run "$REX_PANE_NAME" --claude-end < <(end_input s1 other)
   [ "$status" -eq 0 ]
   [ ! -s "$CALLS" ]
 }

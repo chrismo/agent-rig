@@ -1,0 +1,7 @@
+#!/usr/bin/env bash5
+# Prints nothing. /rename fires no hook but does refresh the statusline, so this carries it to Rex.
+[[ -n "${REX_BLOCK:-}" ]] || exit 0
+input="${CLAUDE_STATUS_INPUT:-/tmp/claude-status-input.json}"
+[[ -n "$(super -f line -c 'coalesce(session_name, "")' "$input" 2>/dev/null)" ]] || exit 0
+rex-pane-name --claude < "$input" > /dev/null 2>&1
+exit 0

@@ -78,6 +78,7 @@ echo ""
 # When retiring a hook event type from agent-rig, ADD it to the `drop` list so it
 # disappears from existing settings.json on next install.
 # SessionStart is replaced wholesale except Rex's own entry (`rex skill setup`).
+# SessionEnd keeps the user's own entries; only the rex-pane-name one is agent-rig's.
 new_settings=$(
   super -J -c "values {...{hooks:{}}, ...this} | values {...this, hooks: {...this.hooks,
     UserPromptSubmit: [{
@@ -147,13 +148,20 @@ new_settings=$(
         type: 'command',
         command: 'rex-pane-name --claude > /dev/null 2>&1 || true'
       }]
-    }, ...[unnest this.hooks.SessionStart | where grep('rex __internal', this.hooks[0].command)]]
+    }, ...[unnest this.hooks.SessionStart | where grep('rex __internal', this.hooks[0].command)]],
+    SessionEnd: [{
+      matcher: '',
+      hooks: [{
+        type: 'command',
+        command: 'rex-pane-name --claude-end > /dev/null 2>&1 || true'
+      }]
+    }, ...[unnest coalesce(this.hooks.SessionEnd, []) | where not grep('rex-pane-name', this.hooks[0].command)]]
   }}" "$SETTINGS_FILE"
 )
 
 echo "$new_settings" > "$SETTINGS_FILE"
 
-echo "✓ Installed hooks (UserPromptSubmit, PostToolUse, PermissionRequest, Stop, PreToolUse, SessionStart)"
+echo "✓ Installed hooks (UserPromptSubmit, PostToolUse, PermissionRequest, Stop, PreToolUse, SessionStart, SessionEnd)"
 echo ""
 
 # Drop CLAUDE_AUTOCOMPACT_PCT_OVERRIDE, which this installer used to set to 16.

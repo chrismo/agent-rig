@@ -1,46 +1,79 @@
 #!/usr/bin/env bash5
-# rex-pane-name [NAME]   — label the Rex pane $REX_BLOCK NAME, else after $PWD's last part.
-# rex-pane-name --claude — from a Claude hook: the session's /rename name, else its launch dir.
-# The tab takes the name while it has Rex's default label or this pane's old one, so it
-# follows the pane it was named after, and hand-named tabs keep theirs.
+# rex-pane-name [NAME]       — label the Rex pane $REX_BLOCK NAME, else after $PWD's last part.
+# rex-pane-name --claude     — from a Claude hook: the session's /rename name, else its launch dir.
+# rex-pane-name --claude-end — from SessionEnd: back to the launch dir, except on /clear or /resume.
+# Stateless by choice; the tab rules are in terminal/REX.md.
 # Tests: CLAUDE_SESSIONS_META_DIR overrides the registry, REX_PANE_NAME_FOREGROUND=1 stays attached.
 
 set -u
 
 [[ -n "${REX_BLOCK:-}" ]] || exit 0
 
-claude_name() {
-  local input sid
-  input=$(cat)
-  [[ "$input" =~ \"session_id\"[[:space:]]*:[[:space:]]*\"([A-Za-z0-9-]+)\" ]] || return 1
-  sid="${BASH_REMATCH[1]}"
+registry_label() {
   super -f line -c "
-    where sessionId=='$sid' and kind=='interactive'
+    where sessionId=='$1' and kind=='interactive'
     | head 1
     | values nameSource=='user' ? name : regexp_replace(cwd, '.*/', '')
   " "${CLAUDE_SESSIONS_META_DIR:-$HOME/.claude/sessions}"/*.json 2>/dev/null
 }
 
-if [[ "${1:-}" == --claude ]]; then
-  label=$(claude_name) || exit 0
-  [[ -n "$label" ]] || exit 0
-else
-  label="${1:-}"
-  [[ -n "$label" ]] || label="${PWD##*/}"
-fi
+hook_field() {
+  [[ "$2" =~ \"$1\"[[:space:]]*:[[:space:]]*\"([A-Za-z0-9_-]+)\" ]] && echo "${BASH_REMATCH[1]}"
+}
+
+case "${1:-}" in
+  --claude)
+    input=$(cat)
+    sid=$(hook_field session_id "$input") || exit 0
+    label=$(registry_label "$sid")
+    ;;
+  --claude-end)
+    # The registry record is already gone at SessionEnd; claude -p runs as sdk-cli.
+    [[ "${CLAUDE_CODE_ENTRYPOINT:-}" == cli ]] || exit 0
+    [[ "$(hook_field reason "$(cat)")" =~ ^(clear|resume)$ ]] && exit 0
+    label="${PWD##*/}"
+    ;;
+  *) label="${1:-${PWD##*/}}" ;;
+esac
+[[ -n "$label" ]] || exit 0
 
 rename() {
-  local block window was tab
-  block=$(rex block inspect "$REX_BLOCK" --json 2>/dev/null)
-  rex block rename "$REX_BLOCK" "$label" >/dev/null 2>&1 || true
+  local table window="" was="" tab="" w t b l
+  local -a here=() elsewhere=()
+  table=$(rows)
+  while IFS=$'\t' read -r w t b l; do
+    [[ "$b" == "$REX_BLOCK" ]] && window=$w tab=$t was=$l
+  done <<<"$table"
+  while IFS=$'\t' read -r w t b l; do
+    [[ -z "$b" || "$b" == "$REX_BLOCK" ]] && continue
+    if [[ "$w" == "$window" ]]; then here+=("$l"); else elsewhere+=("$l"); fi
+  done <<<"$table"
 
-  { read -r window; read -r was; } < <(
-    super -f line -c 'values block.window_id, block.label' - <<<"$block" 2>/dev/null)
-  [[ "${window:-}" == window:* ]] || return 0
-  tab=$(rex window inspect -s "$REX_BLOCK" "$window" --json 2>/dev/null |
-    super -f line -c 'values label' - 2>/dev/null) || return 0
-  [[ "$tab" =~ ^Window\ [0-9a-f]{8}$ || "$tab" == "${was:-}" ]] || return 0
-  rex window rename -s "$REX_BLOCK" "$window" "$label" >/dev/null 2>&1 || true
+  [[ "$was" == "$label" ]] || rex block rename "$REX_BLOCK" "$label" >/dev/null 2>&1 || true
+  [[ -n "$window" && "$tab" != "$label" ]] || return 0
+
+  if [[ "$tab" =~ ^Window\ [0-9a-f]{8}$ ]] ||
+    { [[ "$tab" == "$was" ]] && ! has "$tab" "${here[@]}"; } ||
+    { ! has "$tab" "$was" "${here[@]}" && has "$tab" "${elsewhere[@]}"; }; then
+    rex window rename -s "$REX_BLOCK" "$window" "$label" >/dev/null 2>&1 || true
+  fi
+}
+
+rows() {
+  local snapshot
+  snapshot=$(rex window ls -s "$REX_BLOCK" --json 2>/dev/null) || return 0
+  super -f tsv -c '
+    unnest windows
+    | unnest {o:{w:window_id, t:label}, b:[unnest layers | unnest blocks | values {b:block_id, l:label}]}
+      into (values {w:o.w, t:o.t, b:b.b, l:b.l})
+  ' - <<<"$snapshot" 2>/dev/null | tail -n +2
+}
+
+has() {
+  local needle=$1 x
+  shift
+  for x in "$@"; do [[ "$x" == "$needle" ]] && return 0; done
+  return 1
 }
 
 if [[ -n "${REX_PANE_NAME_FOREGROUND:-}" ]]; then
