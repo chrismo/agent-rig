@@ -13,9 +13,10 @@ setup() {
 #!/usr/bin/env bash
 echo "\$*" >> "$CALLS"
 case "\$1 \$2" in
+  "block rename") echo "\$4" > "$TEST_DIR/pane_label" ;;
   "block inspect")
     [[ -n "\${REX_STUB_NO_WINDOW:-}" ]] && exit 1
-    echo '{"block":{"block_id":"block:b1","window_id":"window:w1"}}' ;;
+    echo "{\"block\":{\"block_id\":\"block:b1\",\"label\":\"\$(cat "$TEST_DIR/pane_label")\",\"window_id\":\"window:w1\"}}" ;;
   "window inspect")
     echo "{\"window_id\":\"window:w1\",\"label\":\"\${REX_STUB_TAB_LABEL:-Window 2fb3a616}\"}" ;;
 esac
@@ -25,6 +26,7 @@ EOF
   export REX_BLOCK=block:b1
   export CLAUDE_SESSIONS_META_DIR="$TEST_DIR/sessions"
   export REX_PANE_NAME_FOREGROUND=1
+  echo shell > "$TEST_DIR/pane_label"
 }
 
 teardown() {
@@ -74,6 +76,24 @@ hook_input() { printf '{"session_id":"%s","cwd":"/somewhere/else"}' "$1"; }
   run "$REX_PANE_NAME" second
   [ "$status" -eq 0 ]
   [ "$(pane_named)" = "second" ]
+  [ -z "$(tab_named)" ]
+}
+
+@test "a tab named after this pane follows the pane's rename" {
+  echo agent-rig > "$TEST_DIR/pane_label"
+  export REX_STUB_TAB_LABEL=agent-rig
+  run "$REX_PANE_NAME" catch-up
+  [ "$status" -eq 0 ]
+  [ "$(pane_named)" = "catch-up" ]
+  [ "$(tab_named)" = "catch-up" ]
+}
+
+@test "a tab named after another pane keeps its name when this pane renames" {
+  echo agent-rig > "$TEST_DIR/pane_label"
+  export REX_STUB_TAB_LABEL=plimsoll
+  run "$REX_PANE_NAME" catch-up
+  [ "$status" -eq 0 ]
+  [ "$(pane_named)" = "catch-up" ]
   [ -z "$(tab_named)" ]
 }
 

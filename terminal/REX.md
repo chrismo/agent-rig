@@ -46,9 +46,15 @@ filter replaced them.
 Each Claude or pi pane is labeled with the session's name when it has one, else
 the last part of its directory (`agent-rig`). Show Activity lists one row per
 pane, by that label, so a Claude and a pi in one tab stay apart. The tab takes
-the name too, but only while it still has Rex's default `Window 89abcdef`: the
-first agent in a fresh tab names it, and a tab named by hand (⇧⌘R) keeps its
-name. `bin/rex-pane-name` does both. Claude calls it from SessionStart and
+the name too while it still has Rex's default `Window 89abcdef` or the pane's
+old name: the first agent in a fresh tab names it, a later rename of that agent
+carries over to the tab (added 2026-11-29), and a tab named by hand (⇧⌘R) keeps
+its name. `bin/rex-pane-name` does both.
+
+Moving a pane between tabs (`rex block move`, probed 2026-11-29) changes no
+label: the pane keeps its name, both tabs keep theirs, and a tab whose last
+pane leaves closes. So a tab named after a pane that moved out keeps that stale
+name, since nothing tells it apart from a hand-picked one. Claude calls it from SessionStart and
 UserPromptSubmit (`rex-pane-name --claude`); pi from `pi/extensions/rex-pane.ts`
 on `session_start` and `session_info_changed`. Added 2026-11-27, after
 tab-status's Ghostty titles were retired.
