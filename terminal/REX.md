@@ -213,6 +213,13 @@ are collapsed, so "go to the previous/next *expanded* session" is a TODO in
 `sessions.lua`. The active bug "Show
 Activity forgets session collapse state when toggled" means ⌘. can lose collapses.
 
+Switcher keys (2026-11-29, New quick switcher experiment on): ⌘K opens Go to
+Anything (`pane.go_to`, Rex default ⌘P, still bound) and ⇧⌘K opens Change Session
+(`session.switch`, Rex default ⌘K). chrismo usually knows the pane's name, and
+Blocks and Activity both find it by name. Sessions mattered only for making a new
+one, which ⌘N already does. Inside the switcher, ⌃1–3 pick Sessions, Blocks and
+Activity (confirmed by chrismo). View Activity (`pane.view_activity`) has no key.
+
 Moving a session uses the server's `session.move` through `rex.call`;
 `rex.session.move` and `rex.session.list` aren't callable from Lua (tried
 2026-11-04). The `session.list` order matches the sidebar.

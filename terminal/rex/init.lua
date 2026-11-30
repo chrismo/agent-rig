@@ -28,6 +28,10 @@ rex.bind("shift+alt+cmd+pagedown", "client.tab.move.forward")
 rex.bind("shift+cmd+r", "client.tab.rename")
 rex.bind("shift+cmd+b", "client.tab.move_to_new_window")
 
+-- Overrides Rex's default ⌘K (Change Session).
+rex.bind("cmd+k", "pane.go_to")
+rex.bind("shift+cmd+k", "session.switch")
+
 -- Server preview.25 lacks the documented built-in pi rule; drop this once it ships.
 rex.set("resume.trust.pi", {
   command = { "pi", "--session", rex.match.uuid },
