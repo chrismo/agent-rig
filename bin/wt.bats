@@ -208,11 +208,30 @@ codex_file() {
   [ "$output" = "$TMP/recent" ]
 }
 
-@test "fzf filters without reordering the recency-sorted input" {
+@test "fzf ranks matches with recency as the tie-breaker" {
   fzf() { printf '%s\n' "$@"; }
   run wt_select
   [ "$status" -eq 0 ]
-  [[ "$output" == *"--no-sort"* ]]
+  [[ "$output" != *"--no-sort"* ]]
+  [[ "$output" == *"--tiebreak=index"* ]]
+}
+
+@test "fzf ranks contiguous matches above scattered matches" {
+  fzf() { command fzf "$@" --filter=2676; }
+  run wt_select <<< $'/x/new\tdevops-2647-work-6\n/x/old\tdevops-2676-mobile'
+  [ "$status" -eq 0 ]
+  [ "${lines[0]}" = $'/x/old\tdevops-2676-mobile' ]
+}
+
+@test "fzf preserves recency for equal scores and an empty query" {
+  fzf() { command fzf "$@" --filter="$query"; }
+  local input=$'/x/new\tx-2676-extra-long-newer\n/x/old\tx-2676-old'
+  local query
+  for query in 2676 ''; do
+    run wt_select <<< "$input"
+    [ "$status" -eq 0 ]
+    [ "$output" = "$input" ]
+  done
 }
 
 # ── wt_main ──────────────────────────────────────────────────────────────────

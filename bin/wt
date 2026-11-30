@@ -81,7 +81,7 @@ runpy.run_path(str(helper), run_name="__main__")
 # Seam for tests: the interactive picker. Reads display lines, writes the
 # chosen one. fzf draws on /dev/tty, so this stays usable with stdout captured.
 wt_select() {
-  fzf --height=40% --reverse --no-sort --delimiter=$'\t' --with-nth='2..'
+  fzf --height=40% --reverse --tiebreak=index --delimiter=$'\t' --with-nth='2..'
 }
 
 wt_main() {
