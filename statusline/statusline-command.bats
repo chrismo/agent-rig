@@ -51,3 +51,20 @@ run_loader() {
   [[ "$output" == *"ACTIVE"* ]] || false
   [[ "$output" != *"INACTIVE"* ]]
 }
+
+@test "each run reads its own copy of the input, removed afterwards" {
+  cat > "$PLUGINS/1.10-where" <<'SH'
+#!/bin/bash
+echo "$CLAUDE_STATUS_INPUT $(cat "$CLAUDE_STATUS_INPUT")"
+SH
+  chmod +x "$PLUGINS/1.10-where"
+  local first second
+  first=$(STATUSLINE_PLUGIN_DIR="$PLUGINS" bash "$SCRIPT" <<<'{"session_id":"a"}')
+  second=$(STATUSLINE_PLUGIN_DIR="$PLUGINS" bash "$SCRIPT" <<<'{"session_id":"b"}')
+  [[ "$first" == *'"session_id":"a"'* ]]
+  [[ "$second" == *'"session_id":"b"'* ]]
+  [ "${first%% *}" != "${second%% *}" ]
+  [ "${first%% *}" != /tmp/claude-status-input.json ]
+  [ ! -e "${first%% *}" ]
+  [ ! -e "${second%% *}" ]
+}

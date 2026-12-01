@@ -15,9 +15,11 @@ export ASDF_SUPERDB_VERSION=0.3.0
 #   }
 # }
 
-# Read Claude Code input from stdin and save to temp file
+# One file per run: sessions sharing a path read each other's input.
 read_claude_input() {
-  cat > /tmp/claude-status-input.json
+  CLAUDE_STATUS_INPUT=$(mktemp "${TMPDIR:-/tmp}/claude-status-input.XXXXXX")
+  trap 'rm -f "$CLAUDE_STATUS_INPUT"' EXIT
+  cat > "$CLAUDE_STATUS_INPUT"
 }
 
 # Run plugins from plugins.d/ directory.
@@ -69,7 +71,7 @@ run_plugins() {
 
 # Main execution
 read_claude_input
-export CLAUDE_STATUS_INPUT="/tmp/claude-status-input.json"
+export CLAUDE_STATUS_INPUT
 
 # Export commonly-needed values so plugins don't each have to call super
 export CLAUDE_PROJECT_DIR=$(super -f line -c 'coalesce(workspace.project_dir, "")' "$CLAUDE_STATUS_INPUT")

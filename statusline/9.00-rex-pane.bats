@@ -50,3 +50,10 @@ teardown() {
   [ "$status" -eq 0 ]
   [ ! -e "$CALLS" ]
 }
+
+@test "without its own input file it does nothing, rather than read a shared one" {
+  unset CLAUDE_STATUS_INPUT
+  run "$PLUGIN"
+  [ "$status" -eq 0 ]
+  [ ! -e "$CALLS" ]
+}
