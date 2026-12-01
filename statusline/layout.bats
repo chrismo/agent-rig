@@ -20,7 +20,7 @@ render() {
 }
 
 @test "cost shows no durations" {
-  run "$PLUGINS/2.90-cost" < "$BATS_TEST_DIRNAME/sample-input.json"
+  CLAUDE_STATUS_INPUT="$BATS_TEST_DIRNAME/sample-input.json" run "$PLUGINS/2.90-cost"
   [[ "$output" =~ ^\$[0-9.]+$ ]] || { echo "cost: $output"; false; }
 }
 
@@ -31,4 +31,9 @@ render() {
 
 @test "no lines-changed segment" {
   [[ ! -e "$PLUGINS/2.60-lines" ]]
+}
+
+@test "no plugin falls back to the old shared input file" {
+  run grep -rl 'claude-status-input.json' "$PLUGINS"
+  [ -z "$output" ]
 }

@@ -11,7 +11,7 @@
 # executable to render both segments side by side.
 export ASDF_SUPERDB_VERSION=0.3.0
 
-input="${CLAUDE_STATUS_INPUT:-/tmp/claude-status-input.json}"
+input="${CLAUDE_STATUS_INPUT:-}"
 
 muted_green="\033[2;32m"
 muted_yellow="\033[2;33m"

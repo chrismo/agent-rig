@@ -5,7 +5,7 @@ export ASDF_SUPERDB_VERSION=0.4.0
 muted_green="\033[2;32m"
 color_reset="\033[2;37m"
 
-input="${CLAUDE_STATUS_INPUT:-/tmp/claude-status-input.json}"
+input="${CLAUDE_STATUS_INPUT:-}"
 
 model_name=$(super -f line -c 'coalesce(model.display_name, "")' "$input" 2>/dev/null)
 if [[ -z "$model_name" ]]; then

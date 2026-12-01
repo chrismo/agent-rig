@@ -1,5 +1,5 @@
 #!/bin/bash
 # Segment: Claude Code version
 export ASDF_SUPERDB_VERSION=0.4.0
-input="${CLAUDE_STATUS_INPUT:-/tmp/claude-status-input.json}"
+input="${CLAUDE_STATUS_INPUT:-}"
 super -f line -c "values version" "$input"
