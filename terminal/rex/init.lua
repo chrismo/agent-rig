@@ -25,6 +25,8 @@ rex.bind("alt+cmd+pageup", "client.tab.previous")
 rex.bind("alt+cmd+pagedown", "client.tab.next")
 rex.bind("shift+alt+cmd+pageup", "client.tab.move.backward")
 rex.bind("shift+alt+cmd+pagedown", "client.tab.move.forward")
+rex.bind("shift+cmd+pageup", "client.navigate.back")
+rex.bind("shift+cmd+pagedown", "client.navigate.forward")
 rex.bind("shift+cmd+r", "client.tab.rename")
 rex.bind("shift+cmd+b", "client.tab.move_to_new_window")
 

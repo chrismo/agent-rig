@@ -229,7 +229,7 @@ are Dvorak letters, sitting below ← and → the way PgUp/PgDn sit above.
 | ⌥⌘ | focus | previous/next tab | previous/next session |
 | ⇧⌥⌘ | swap (`pane_move_dir`) | move tab | move session (`session_move`) |
 | ⇧⌥ | aim mode (`pane_aim`) | free | collapse then previous / next |
-| ⇧⌘ | resize | free | — |
+| ⇧⌘ | resize | navigate back/forward | — |
 
 The key cluster names the thing, the chord names the verb: ⌥⌘ goes to it, ⇧⌥⌘
 moves it. Pane arrows are where Ghostty had them; an interim layout put tabs on

@@ -130,12 +130,16 @@ LUA
     bound("shift+alt+v", "session_collapse_next")'
 }
 
-@test "shift-opt and shift-cmd page keys are unassigned" {
+@test "shift-cmd page keys navigate back and forward, like a browser" {
+  check_bindings '
+    bound("shift+cmd+pageup", "client.navigate.back")
+    bound("shift+cmd+pagedown", "client.navigate.forward")'
+}
+
+@test "shift-opt page keys are unassigned" {
   check_bindings '
     unbound("shift+alt+pageup")
-    unbound("shift+alt+pagedown")
-    unbound("shift+cmd+pageup")
-    unbound("shift+cmd+pagedown")'
+    unbound("shift+alt+pagedown")'
 }
 
 @test "pi resumes as pi --session <uuid>" {
