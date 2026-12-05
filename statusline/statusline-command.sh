@@ -16,9 +16,12 @@ export ASDF_SUPERDB_VERSION=0.3.0
 # }
 
 # One file per run: sessions sharing a path read each other's input.
+# Keep the .json extension: super 0.4.0 can't detect the format without it.
 read_claude_input() {
-  CLAUDE_STATUS_INPUT=$(mktemp "${TMPDIR:-/tmp}/claude-status-input.XXXXXX")
-  trap 'rm -f "$CLAUDE_STATUS_INPUT"' EXIT
+  local dir
+  dir=$(mktemp -d "${TMPDIR:-/tmp}/claude-status-input.XXXXXX")
+  trap "rm -rf '$dir'" EXIT
+  CLAUDE_STATUS_INPUT="$dir/input.json"
   cat > "$CLAUDE_STATUS_INPUT"
 }
 

@@ -68,3 +68,9 @@ SH
   [ ! -e "${first%% *}" ]
   [ ! -e "${second%% *}" ]
 }
+
+@test "plugins pinned to super 0.4.0 can read the input file" {
+  cp "$BATS_TEST_DIRNAME/plugins.d/1.50-model" "$PLUGINS/"
+  run env STATUSLINE_PLUGIN_DIR="$PLUGINS" bash "$SCRIPT" < "$BATS_TEST_DIRNAME/sample-input.json"
+  [[ "$output" == *"Sonnet 4.5"* ]] || { echo "output: $output"; false; }
+}
