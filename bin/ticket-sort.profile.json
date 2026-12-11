@@ -1,0 +1,14 @@
+{
+  "presenter": "json",
+  "store": "ticket-sort/comparisons",
+  "noun": "ticket",
+  "question": "Which should be worked next?",
+  "hint": "For tasks that are blocked/waiting, rank them as if you COULD work them today.",
+  "items": {
+    "fields": ["priority", "status", "due", "sla", "project", "labels"],
+    "names": { "sla": "SLA" },
+    "deadlines": ["due", "sla"],
+    "links": ["{url}", "https://linear.app/${TS_WORKSPACE}/issue/{id}"],
+    "finished": { "field": "status", "values": ["Done", "Canceled", "Duplicated"] }
+  }
+}

@@ -47,34 +47,16 @@ file or directory` instead of running under 3.2. Anything run outside a login
 shell (launchd) must put `~/.local/bin` on `PATH`. Test these by *running* them,
 not sourcing, so the shebang picks the bash.
 
-**`bin/ticket-sort` needs bash 4.1+**, and its suite *sources* the script instead of
-running it, so the bash running the suite is the one that has to be new enough.
-`bats` is `#!/usr/bin/env bash` — that means whichever bash comes first on `PATH`,
-which differs per machine. Check rather than assume:
+**`bin/ticket-sort` is a front for `vs`** (`~/modev/vs`, its own repo and
+`install.sh`, moved out 2026-12-11). The ranking, the TUI and the answer store
+live there; this repo keeps the ticket-sort command line, its environment
+variables, the demo data, and the ticket profile (`bin/ticket-sort.profile.json`).
+`bin/ticket-sort.bats` is black-box and fails in `setup` when `vs` is not on
+`PATH`. The engine's own tests are `cargo test` in the vs repo.
 
-```bash
-bash --version | head -1     # this is what bats will run the test bodies under
-```
-
-With Homebrew's bash first (`/opt/homebrew/bin` ahead of `/usr/bin`), a plain run
-works — verified 2026-09-29 on bash 5.3.8, 150/150:
-
-```bash
-bats bin/ticket-sort.bats
-```
-
-Where Apple's `/bin/bash` 3.2 comes first instead, every test fails at `source`, and
-the suite needs a newer bash put ahead of it:
-
-```bash
-PATH="/opt/homebrew/opt/bash/bin:$PATH" bats bin/ticket-sort.bats
-```
-
-The script re-execs under a newer bash when *run*, so `ticket-sort` itself works from
-the shell either way — only the sourcing suite cares.
-
-That same PATH question decides whether **any** suite here is actually asserting
-anything. Under bash 3.2 a `[[ ]]` or `(( ))` that is not the last statement of a
+Which bash comes first on `PATH` decides whether **any** suite here is actually
+asserting anything (`bats` is `#!/usr/bin/env bash`; check with
+`bash --version | head -1`). Under bash 3.2 a `[[ ]]` or `(( ))` that is not the last statement of a
 test body does not propagate its failure under `set -e`: the test passes no matter
 what it claims. Bash 5 fails it correctly (probed both ways, 2026-09-29). So a green
 suite on a 3.2-first machine is not evidence — check the version before trusting it.
