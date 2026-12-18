@@ -52,6 +52,7 @@ User-level skills symlinked into `~/.claude/skills/`:
 
 - **/goal-compose** — turn a rough intent into a paste-ready condition for the built-in `/goal` command (measurable, self-verifying, self-terminating)
 - **/simplify** — simplify changes, especially by removing comments that merely narrate code
+- **/rexr** — Rex moves for Claude: spawn, takeover, watch, tidy. Adds to Rex's own `/rex` guide (installed by `rex skill setup`, not this repo), which is why it isn't named `rex`
 
 `/simplify` is linked into `~/.agents/skills/` (discovered by Pi and OpenCode)
 and `~/.codex/skills/` (Codex's user skill directory). Claude Code gets the same
