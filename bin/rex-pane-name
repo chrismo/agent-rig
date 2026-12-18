@@ -59,14 +59,21 @@ rename() {
   fi
 }
 
+# One "window tab block pane" line per block. super emits each window's row
+# ahead of its blocks' rows and bash carries the window along: carrying an outer
+# value into a nested unnest is spelled differently before and after superdb
+# 0.5.0, and the super on PATH depends on the directory's .tool-versions.
 rows() {
-  local snapshot
+  local snapshot k a c w="" t=""
   snapshot=$(rex window ls -s "$REX_BLOCK" --json 2>/dev/null) || return 0
   super -f tsv -c '
     unnest windows
-    | unnest {o:{w:window_id, t:label}, b:[unnest layers | unnest blocks | values {b:block_id, l:label}]}
-      into (values {w:o.w, t:o.t, b:b.b, l:b.l})
-  ' - <<<"$snapshot" 2>/dev/null | tail -n +2
+    | unnest [{k:"W", a:window_id, c:label},
+              ...[unnest layers | unnest blocks | values {k:"B", a:block_id, c:label}]]
+  ' - <<<"$snapshot" 2>/dev/null | tail -n +2 |
+    while IFS=$'\t' read -r k a c; do
+      if [[ "$k" == W ]]; then w=$a t=$c; else printf '%s\t%s\t%s\t%s\n' "$w" "$t" "$a" "$c"; fi
+    done
 }
 
 has() {
