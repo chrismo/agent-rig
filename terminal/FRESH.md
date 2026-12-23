@@ -59,7 +59,7 @@ preset) or `mine` (this repo's `config.json`).
 | `Ctrl+Shift+E`    | recent buffers             | mine |
 | `F12`             | go to definition           | base |
 | `F3`              | **follow wiki name** in `.txt`, else go to definition | mine |
-| `Shift+F3`        | back to the last wiki link, else navigate back | mine |
+| `Shift+F3`        | back to the last wiki link | mine |
 | `Cmd+[` `Cmd+]`   | navigate back / forward    | mine |
 | `Shift+F12`       | find references            | base |
 | `F8`              | next diagnostic            | base |

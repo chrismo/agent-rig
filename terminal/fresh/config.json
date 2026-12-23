@@ -162,7 +162,7 @@
       "when": "normal"
     },
     {
-      "comment": "Back (shift f3). wiki_back returns to the last link wiki_follow followed; with none left, or outside .txt files, it runs navigate_back. Costs find_previous.",
+      "comment": "Back (shift f3). wiki_back returns to the last link wiki_follow followed. Costs find_previous.",
       "key": "F3",
       "modifiers": ["shift"],
       "action": "wiki_back",
