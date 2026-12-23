@@ -1,0 +1,185 @@
+#!/usr/bin/env python3
+# Runs on the Python 3.9 that macOS ships.
+"""What Claude Code and pi used over the last seven days, at API prices, by day and session.
+
+Prints tab-separated lines:
+  day       DATE    WEEKDAY  COST
+  session   TODAY   WEEK   TOOL   PROJECT   NAME   ID
+  unpriced  MODEL   REPLIES
+"""
+
+import json
+import os
+import re
+from collections import Counter, defaultdict
+from concurrent.futures import ProcessPoolExecutor
+from datetime import datetime, timedelta
+from itertools import chain
+from pathlib import Path
+
+# https://platform.claude.com/docs/en/about-claude/pricing, checked 2026-12-23.
+# Model: (dollars per million input tokens, cache reads as a share of that).
+PRICES = {
+    "claude-fable-5-2": (8, 0.025),
+    "claude-fable-5-1": (10, 0.025),
+    "claude-fable-5": (10, 0.1),
+    "claude-opus-5-6": (4, 0.05),
+    "claude-opus-5-5": (4, 0.05),
+    "claude-opus-5": (5, 0.1),
+    "claude-opus-4-8": (5, 0.1),
+    "claude-opus-4-7": (5, 0.1),
+    "claude-opus-4-6": (5, 0.1),
+    "claude-opus-4-5": (5, 0.1),
+    "claude-sonnet-5-6": (2, 0.05),
+    "claude-sonnet-5-5": (2, 0.05),
+    "claude-sonnet-5": (2, 0.1),
+    "claude-sonnet-4-6": (3, 0.1),
+    "claude-sonnet-4-5": (3, 0.1),
+    "claude-haiku-5-5": (0.1, 0.1),
+    "claude-haiku-4-5": (1, 0.1),
+}
+OUTPUT, WRITE_5M, WRITE_1H, FAST = 5, 1.25, 2, 2
+WEB_SEARCH = 0.01
+
+
+def cost(model, usage):
+    """Dollars for one reply, or None when the model has no price here."""
+    known = re.search(r"claude-[a-z]+-\d+(-\d{1,2})?(?!\d)", model)
+    if known is None or known[0] not in PRICES:
+        return None
+    base, read_share = PRICES[known[0]]
+    fresh = usage.get("input_tokens") or 0
+    read = usage.get("cache_read_input_tokens") or 0
+    written = usage.get("cache_creation_input_tokens") or 0
+    hour = (usage.get("cache_creation") or {}).get("ephemeral_1h_input_tokens") or 0
+    if known[0] == "claude-haiku-5-5" and fresh + read + written > 100_000:
+        base *= 5
+    if usage.get("speed") == "fast":
+        base *= FAST
+    tokens = (
+        fresh
+        + read * read_share
+        + (written - hour) * WRITE_5M
+        + hour * WRITE_1H
+        + (usage.get("output_tokens") or 0) * OUTPUT
+    )
+    searches = (usage.get("server_tool_use") or {}).get("web_search_requests") or 0
+    return tokens * base / 1e6 + searches * WEB_SEARCH
+
+
+def entries(path, *types):
+    marks = [f'"type":"{kind}"'.encode() for kind in types]
+    with open(path, "rb") as lines:
+        for line in lines:
+            if any(mark in line for mark in marks):
+                try:
+                    entry = json.loads(line)
+                except ValueError:
+                    continue
+                if entry.get("type") in types:
+                    yield entry
+
+
+# Each scan returns the replies in one transcript, keyed so that a copy of a reply
+# in another transcript has the same key, and the names of its sessions.
+
+
+def scan_claude(path):
+    replies, names = {}, {}
+    for entry in entries(path, "assistant", "custom-title"):
+        session = entry["sessionId"]
+        if entry["type"] == "custom-title":
+            names[session] = entry["customTitle"]
+            continue
+        message = entry["message"]
+        usage, model = message.get("usage"), message["model"]
+        if usage and model != "<synthetic>":
+            replies[message["id"]] = (
+                entry["timestamp"], "claude", session, entry.get("cwd") or "", model, cost(model, usage),
+            )
+    return replies, names
+
+
+def scan_pi(path):
+    replies, names, session, cwd = {}, {}, "", ""
+    for entry in entries(path, "session", "session_info", "message"):
+        if entry["type"] == "session":
+            session, cwd = entry["id"], entry.get("cwd") or ""
+        elif entry["type"] == "session_info":
+            names[session] = entry.get("name") or ""
+        elif entry["message"].get("role") == "assistant":
+            usage, model = entry["message"].get("usage") or {}, entry["message"]["model"]
+            dollars = (usage.get("cost") or {}).get("total")
+            if not dollars:
+                if not any(usage.get(kind) for kind in ("input", "output", "cacheRead", "cacheWrite")):
+                    continue
+                dollars = cost(model, {
+                    "input_tokens": usage.get("input"),
+                    "output_tokens": usage.get("output"),
+                    "cache_read_input_tokens": usage.get("cacheRead"),
+                    "cache_creation_input_tokens": usage.get("cacheWrite"),
+                    "cache_creation": {"ephemeral_1h_input_tokens": usage.get("cacheWrite1h")},
+                })
+            replies[entry["id"], entry["timestamp"]] = (
+                entry["timestamp"], "pi", session, cwd, model, dollars,
+            )
+    return replies, names
+
+
+def running_names(config):
+    names = {}
+    for path in config.glob("sessions/*.json"):
+        try:
+            session = json.loads(path.read_text())
+            names[session["sessionId"]] = session["name"]
+        except (OSError, ValueError, KeyError):
+            continue
+    return names
+
+
+def main():
+    now = os.environ.get("AGENT_USAGE_NOW")
+    today = (datetime.fromisoformat(now) if now else datetime.now()).astimezone().date()
+    days = [today - timedelta(days=n) for n in range(6, -1, -1)]
+    start = datetime.combine(days[0], datetime.min.time()).timestamp()
+
+    config = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
+    pi = Path(os.environ.get("PI_CODING_AGENT_DIR") or Path.home() / ".pi/agent")
+    pi_sessions = Path(os.environ.get("PI_CODING_AGENT_SESSION_DIR") or pi / "sessions")
+
+    def recent(folder):
+        return [p for p in folder.glob("**/*.jsonl") if p.stat().st_mtime >= start]
+
+    replies, names = {}, running_names(config)
+    with ProcessPoolExecutor(4) as pool:
+        scans = [pool.map(scan_claude, recent(config / "projects")), pool.map(scan_pi, recent(pi_sessions))]
+        for found, named in chain(*scans):
+            replies.update(found)
+            names.update(named)
+
+    by_day, by_session = Counter(), defaultdict(Counter)
+    origins, unpriced = {}, Counter()
+    for timestamp, tool, session, cwd, model, dollars in replies.values():
+        day = datetime.fromisoformat(timestamp.replace("Z", "+00:00")).astimezone().date()
+        if day not in days:
+            continue
+        if dollars is None:
+            unpriced[model] += 1
+            continue
+        by_day[day] += dollars
+        by_session[session][day] += dollars
+        origins.setdefault(session, (tool, os.path.basename(cwd)))
+
+    def show(*fields):
+        print(*(re.sub(r"\s+", " ", str(field)) for field in fields), sep="\t")
+
+    for day in days:
+        show("day", day, f"{day:%a}", f"{by_day[day]:.4f}")
+    for session, spent in sorted(by_session.items(), key=lambda s: (-s[1][today], -sum(s[1].values()))):
+        show("session", f"{spent[today]:.4f}", f"{sum(spent.values()):.4f}", *origins[session], names.get(session, ""), session)
+    for model, count in unpriced.most_common():
+        show("unpriced", model, count)
+
+
+if __name__ == "__main__":
+    main()

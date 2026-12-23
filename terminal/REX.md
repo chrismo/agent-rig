@@ -406,6 +406,8 @@ Panes that aren't terminals, written in Lua. New in server 1.1.0-preview.1 and
   `{ env = { PATH = rex.exec.login_path() } }` as a second argument.
 - `rex config reload` restarts the plugin and loses `self.state`; the changelog
   says preview.3 saves it. Blocks already open don't gain new methods.
+- The Lua has no `table.move`, and `os.date("%a")` gave Monday for every date.
+  Stubs run on a full Lua, so try each block on a real server too.
 - With no app attached, a block may not draw until a key or a state change.
 - Test on a second server (`rex server run --listen unix://… --config …`). Never
   run a bare `rex server stop`: `REX_SERVER` names the real one.

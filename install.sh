@@ -739,7 +739,7 @@ fi
 # When adding a new user-facing command to bin/, add it here.
 LOCAL_BIN="${LOCAL_BIN:-$HOME/.local/bin}"
 mkdir -p "$LOCAL_BIN"
-for cmd in agent-search agent-read claude-send claude-src work-context gt wt wt-new ticket-sort kaomoji pi-sync rex-status rex-pane-name; do
+for cmd in agent-search agent-read agent-usage claude-send claude-src work-context gt wt wt-new ticket-sort kaomoji pi-sync rex-status rex-pane-name; do
   src="$REPO_DIR/bin/$cmd"
   dest="$LOCAL_BIN/$cmd"
   if [[ -f "$src" ]]; then

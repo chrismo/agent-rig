@@ -43,19 +43,26 @@ rex.set("resume.trust.pi", {
 if rex.plugin then
   rex.plugin{ name = "dialogue", module = "dialogue" }
   rex.plugin{ name = "kaomoji", module = "kaomoji" }
+  rex.plugin{ name = "usage", module = "usage" }
 
-  rex.action{
-    name = "kaomoji_pick",
-    title = "Pick a Kaomoji",
-    description = "Open the kaomoji picker beside this pane. It closes once you copy a face.",
-    run = function(ctx)
-      local _, err = rex.session.new_split{
-        anchor_id = ctx.block_id, direction = "horizontal", side = "after", ratio = 0.6, focus = true,
-        layout = { block = { flavor = "org.clabs.kaomoji.picker", options = { close_after_copy = true } } },
-      }
-      if err ~= nil then error(err, 0) end
-    end,
-  }
+  local function popup(name, title, description, block)
+    rex.action{
+      name = name, title = title, description = description,
+      run = function(ctx)
+        local _, err = rex.session.new_split{
+          anchor_id = ctx.block_id, direction = "horizontal", side = "after", ratio = 0.6, focus = true,
+          layout = { block = block },
+        }
+        if err ~= nil then error(err, 0) end
+      end,
+    }
+  end
+  popup("kaomoji_pick", "Pick a Kaomoji", "Open the kaomoji picker beside this pane. It closes once you copy a face.",
+    { flavor = "org.clabs.kaomoji.picker", options = { close_after_copy = true } })
+  popup("agent_usage", "Agent Usage", "Show what Claude and pi used today and this week beside this pane. Escape closes it.",
+    { flavor = "org.clabs.agent.usage" })
+
   -- ⌥⌘B is the prefix for opening blocks.
   rex.bind("alt+cmd+b>k", "kaomoji_pick")
+  rex.bind("alt+cmd+b>u", "agent_usage")
 end
