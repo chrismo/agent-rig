@@ -34,6 +34,10 @@ rex.bind("shift+cmd+b", "client.tab.move_to_new_window")
 rex.bind("cmd+k", "pane.go_to")
 rex.bind("shift+cmd+k", "session.switch")
 
+-- Back/forward in fresh; Rex's default is Focus Previous/Next Pane.
+rex.unbind("cmd+[")
+rex.unbind("cmd+]")
+
 -- Server preview.25 lacks the documented built-in pi rule; drop this once it ships.
 rex.set("resume.trust.pi", {
   command = { "pi", "--session", rex.match.uuid },

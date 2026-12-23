@@ -19,9 +19,10 @@ local function norm(key)
   return mode .. table.concat(parts, "+")
 end
 
-bindings, modes, actions, settings, plugins = {}, {}, {}, {}, {}
+bindings, released, modes, actions, settings, plugins = {}, {}, {}, {}, {}, {}
 rex = {
   bind = function(key, action, args) bindings[norm(key)] = { action = action, args = args or {} } end,
+  unbind = function(key) bindings[norm(key)], released[norm(key)] = nil, true end,
   action = function(def) actions[def.name] = def end,
   mode = function(name, opts) modes[name] = opts or {} end,
   set = function(key, value) settings[key] = value end,
@@ -145,6 +146,14 @@ LUA
     unbound("shift+alt+pagedown")'
 }
 
+@test "cmd brackets go to the terminal, for back and forward in fresh" {
+  check_bindings '
+    for _, key in ipairs({ "cmd+[", "cmd+]" }) do
+      assert(released[key], key .. " still has its Rex default")
+      unbound(key)
+    end'
+}
+
 @test "pi resumes as pi --session <uuid>" {
   check_bindings '
     local rule = settings["resume.trust.pi"]
@@ -163,6 +172,7 @@ package.path = dir .. "/?.lua;" .. package.path
 local actions, out = {}, {}
 rex = {
   bind = function() end,
+  unbind = function() end,
   mode = function() end,
   set = function() end,
   match = {},
@@ -249,6 +259,7 @@ local function each_leaf(node, fn)
 end
 rex = {
   bind = function() end,
+  unbind = function() end,
   mode = function() end,
   set = function() end,
   match = {},
