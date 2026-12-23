@@ -32,12 +32,15 @@ If `$REX_BLOCK` is set, open the file beside the conversation, once:
 
 ```bash
 rex block new -b "$REX_BLOCK" --split=right --ratio 35 --focus=false \
-  org.clabs.dialogue.outline '{"path":"ABSOLUTE PATH TO THE FILE"}'
+  org.clabs.dialogue.outline "{\"path\":\"ABSOLUTE PATH TO THE FILE\",\"agent\":\"$REX_BLOCK\"}"
 ```
 
 It prints the new block's ID; keep it. The pane follows the file, so writing the
 file is all it takes to update it. If the command fails (an older Rex, or no
 plugin), carry on with just the file and don't raise it.
+
+Enter in the pane copies the selected line and goes back to `agent`, so a pasted
+line may be one the user picked there.
 
 When the user points instead of naming something ("this one", "back to that"),
 ask the block before asking them:

@@ -13,6 +13,13 @@ rex = {
     local body = files[argv[#argv]]
     return { ok = body ~= nil, stdout = body or "", stderr = body and "" or "No such file" }
   end,
+  session = {
+    focus_block = function(args)
+      if gone then return nil, "not found" end
+      focused = args.block_id
+      return {}
+    end,
+  },
   text = {
     width = function(s) return len(s) end,
     pad = function(s, w) return s .. (" "):rep(w - len(s)) end,
@@ -37,6 +44,7 @@ function open(md)
   local b = { options = { path = "/d.md" }, state = {}, ticks = {} }
   function b:every(_, fn) self.ticks[#self.ticks + 1] = fn end
   function b:set_title(t) self.title = t end
+  function b:copy(text) self.copied = text end
   def.create(b)
   return b
 end
@@ -125,11 +133,29 @@ LUA
     has((screen(b, 40, 20)), "▸ parser") lacks((screen(b, 40, 20)), "▸ Outline")'
 }
 
-@test "enter folds and unfolds, and does nothing on a plain item" {
+@test "enter copies the line and goes to the agent that opened the pane" {
   check '
-    local b = open(DOC) press(b, "enter") lacks((screen(b, 40, 20)), "parser")
-    press(b, "enter") has((screen(b, 40, 20)), "parser")
-    press(b, "down", "down", "enter", "right") eq(selected(b).text, "tokens (open)")'
+    local b = open(DOC) b.options.agent = "block:agent" press(b, "down", "down", "enter")
+    eq(b.copied, "tokens (open)") eq(focused, "block:agent")
+    lacks((screen(b, 40, 20)), "copied")'
+}
+
+@test "the copied line has no (now) in it" {
+  check 'local b = open("- here (now)\n") press(b, "enter") eq(b.copied, "here")'
+}
+
+@test "without an agent, or when its pane is gone, enter copies and says so until the next key" {
+  check '
+    local b = open(DOC) press(b, "enter") eq(b.copied, "Outline") eq(focused, nil)
+    has((screen(b, 40, 6)), "copied") press(b, "down") lacks((screen(b, 40, 6)), "copied")
+    gone = true b.options.agent = "block:agent" press(b, "enter")
+    eq(b.copied, "parser") has((screen(b, 40, 6)), "copied")'
+}
+
+@test "enter opens and closes the finished todos instead" {
+  check '
+    local b = open(DOC) press(b, "end", "enter") has((screen(b, 40, 20)), "fix build") eq(b.copied, nil)
+    press(b, "enter") lacks((screen(b, 40, 20)), "fix build")'
 }
 
 @test "what is folded stays folded through an edit" {
@@ -212,7 +238,7 @@ LUA
 @test "a missing file says so, then fills in once it is written" {
   check '
     local b = open(nil) eq(selected(b).text, nil) has((screen(b, 40, 6)), "/d.md")
-    press(b, "down", "up", "end")
+    press(b, "down", "up", "end", "enter")
     edit(b, "- here\n") eq(selected(b).text, "here") has((screen(b, 40, 6)), "here")
   '
 }

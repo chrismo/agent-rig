@@ -147,6 +147,7 @@ end
 
 local function go(to)
   return function(self)
+    self.state.copied = false
     local count = #visible(self, self.state.src)
     self.state.at = clamp(to(self.state.at, count), 1, math.max(count, 1))
   end
@@ -177,9 +178,13 @@ local function unfold(self)
   if e ~= nil and e.folded then fold(self, e, false) end
 end
 
-local function toggle(self)
+local function copy_and_return(self)
   local e = visible(self, self.state.src)[self.state.at]
-  if e ~= nil and e.inside > 0 then fold(self, e, not e.folded) end
+  if e == nil then return end
+  if e.group then return fold(self, e, not e.folded) end
+  self:copy(e.text)
+  local went = self.options.agent and rex.session.focus_block{ block_id = self.options.agent }
+  self.state.copied = not went
 end
 
 local function layout(entries, width)
@@ -216,7 +221,7 @@ rex.block_type{
   name        = "org.clabs.dialogue.outline",
   title       = "Dialogue Outline",
   description = "Shows a /dialogue backbone file as it changes, and tells Claude which item is selected.",
-  options     = { path = "string" },
+  options     = { path = "string", agent = "string?" }, -- agent: the pane Enter returns to.
 
   create = function(self)
     self.state.at, self.state.folded = 1, {}
@@ -232,6 +237,10 @@ rex.block_type{
       return
     end
     local rows = layout(visible(self, self.state.src), width)
+    if self.state.copied then
+      frame:print(1, height, dim(rex.text.truncate("copied", width)))
+      height = math.max(height - 1, 1)
+    end
     self.top = scroll(rows, self.state.at, self.top or 0, height)
     for y = 1, height do
       local row = rows[self.top + y]
@@ -250,7 +259,7 @@ rex.block_type{
     down     = go(function(at) return at + 1 end),
     left     = fold_or_go_up,
     right    = unfold,
-    enter    = toggle,
+    enter    = copy_and_return,
     pageup   = go(function(at) return at - 10 end),
     pagedown = go(function(at) return at + 10 end),
     home     = go(function() return 1 end),
