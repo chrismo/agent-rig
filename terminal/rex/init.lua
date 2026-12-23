@@ -38,3 +38,24 @@ rex.bind("shift+cmd+k", "session.switch")
 rex.set("resume.trust.pi", {
   command = { "pi", "--session", rex.match.uuid },
 })
+
+-- Block plugins need Rex server 1.1.0; without the guard an older one loses every binding above.
+if rex.plugin then
+  rex.plugin{ name = "dialogue", module = "dialogue" }
+  rex.plugin{ name = "kaomoji", module = "kaomoji" }
+
+  rex.action{
+    name = "kaomoji_pick",
+    title = "Pick a Kaomoji",
+    description = "Open the kaomoji picker beside this pane. It closes once you copy a face.",
+    run = function(ctx)
+      local _, err = rex.session.new_split{
+        anchor_id = ctx.block_id, direction = "horizontal", side = "after", ratio = 0.6, focus = true,
+        layout = { block = { flavor = "org.clabs.kaomoji.picker", options = { close_after_copy = true } } },
+      }
+      if err ~= nil then error(err, 0) end
+    end,
+  }
+  -- ⌥⌘B is the prefix for opening blocks.
+  rex.bind("alt+cmd+b>k", "kaomoji_pick")
+end

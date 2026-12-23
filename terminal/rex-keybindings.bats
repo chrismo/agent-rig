@@ -19,14 +19,16 @@ local function norm(key)
   return mode .. table.concat(parts, "+")
 end
 
-bindings, modes, actions, settings = {}, {}, {}, {}
+bindings, modes, actions, settings, plugins = {}, {}, {}, {}, {}
 rex = {
   bind = function(key, action, args) bindings[norm(key)] = { action = action, args = args or {} } end,
   action = function(def) actions[def.name] = def end,
   mode = function(name, opts) modes[name] = opts or {} end,
   set = function(key, value) settings[key] = value end,
   match = { uuid = "<uuid>" },
+  plugin = function(def) plugins[def.name] = def end,
 }
+if os.getenv("OLD_REX") then rex.plugin = nil end
 dofile(dir .. "/init.lua")
 
 function bound(key, action, dir)
@@ -39,6 +41,7 @@ function unbound(key)
   assert(bindings[norm(key)] == nil, key .. " is bound to " .. tostring((bindings[norm(key)] or {}).action))
 end
 
+_G.dir = dir
 assert(load(assertions))()
 LUA
   echo "$output"
@@ -317,4 +320,17 @@ LUA
   [ "$status" -eq 0 ]
   [ "${lines[1]}" = "client.mode.exit" ]
   [ "${lines[3]}" = "move A before B horizontal, client.mode.exit" ]
+}
+
+@test "every plugin names a module that exists" {
+  check_bindings '
+    assert(plugins.dialogue, "dialogue is not declared")
+    for name, p in pairs(plugins) do
+      assert(io.open(dir .. "/" .. p.module .. ".lua"), name .. " has no " .. p.module .. ".lua")
+    end
+  '
+}
+
+@test "a Rex without block plugins still gets its bindings" {
+  OLD_REX=1 check_bindings 'bound("alt+cmd+left", "pane.focus", "left")'
 }

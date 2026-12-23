@@ -392,6 +392,47 @@ To check the size a new pane gets, open a throwaway pane and read its cell size
 at 2× the point size (16 pt → 32, 18 pt → 36).
 Related font requests and bugs are listed in [Feedback threads](#feedback-threads).
 
+## Custom blocks
+
+Panes that aren't terminals, written in Lua. New in server 1.1.0-preview.1 and
+.2, and undocumented as of 2026-12-23. What was observed on 1.1.0-preview.2:
+
+- `frame:print(x, y, text)` counts from 1. Row or column 0 is clipped with no
+  error, so a stub that counts from 0 passes while the pane loses its left edge.
+- Unknown fields are ignored with a warning in the server log, which names them.
+  Probing with made-up fields is the quickest way to learn what exists.
+- `rex.exec` returns `{ ok, code, stdout, stderr }` and can't run inside `pcall`.
+  It uses the server's `PATH`, so anything from `~/.local/bin` or Homebrew needs
+  `{ env = { PATH = rex.exec.login_path() } }` as a second argument.
+- `rex config reload` restarts the plugin and loses `self.state`; the changelog
+  says preview.3 saves it. Blocks already open don't gain new methods.
+- With no app attached, a block may not draw until a key or a state change.
+- Test on a second server (`rex server run --listen unix://… --config …`). Never
+  run a bare `rex server stop`: `REX_SERVER` names the real one.
+
+### Later, maybe: a diff tour
+
+Tabled 2026-12-23; chrismo thinks it's a good idea. A pane beside Claude shows
+the uncommitted changes and follows along as Claude edits. chrismo moves to a
+hunk and says "why this one?" or "undo this", and Claude asks the block which
+hunk that is instead of chrismo describing it.
+
+**Why a block.** What's been tried for reading Claude's changes:
+
+- VS Code tours in the fresh editor: chrismo does the navigating, and fresh
+  isn't as full featured as a JetBrains IDE.
+- Claude running in a JetBrains terminal instead of Rex, printing `file:line`
+  so a click opens the source: full navigation, but rarely used now.
+
+The gain over both is that Claude drives. It can move the pane to a hunk, or
+open code outside the diff when the question goes there. The full IDE stays the
+fallback for real code navigation. `lazygit` shows diffs well, but Claude would
+have to read its screen to know what's selected.
+
+**First version:** a hunk list, the patch, and a `selected` method returning
+file, lines and patch. Add a method for Claude to move the pane, since that's
+the point. Marking several hunks with notes ("address my notes") can wait.
+
 ## Feedback threads
 
 A curated list of Rex Beta feedback threads mentioned in these notes—not
