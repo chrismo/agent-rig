@@ -808,6 +808,47 @@ OLD_CHECKOUT() { echo "$TEST_DIR/old/claude-rig"; }
   [ -L "$XDG_CONFIG_HOME/rex/init.lua" ]
 }
 
+# fresh saves config.json by renaming a temp file over it, which would replace a
+# file link with a real file. So its whole directory is the link.
+
+@test "terminal: fresh links as a directory, not file by file" {
+  run_installer
+  [ "$status" -eq 0 ]
+  [ -L "$XDG_CONFIG_HOME/fresh" ]
+  [ "$(readlink "$XDG_CONFIG_HOME/fresh")" = "$BATS_TEST_DIRNAME/terminal/fresh" ]
+  [ -f "$XDG_CONFIG_HOME/fresh/config.json" ]
+  [ ! -L "$XDG_CONFIG_HOME/fresh/config.json" ]
+}
+
+@test "terminal: re-running the installer leaves the fresh directory as it was" {
+  run_installer
+  run_installer
+  [ "$status" -eq 0 ]
+  [ "$(readlink "$XDG_CONFIG_HOME/fresh")" = "$BATS_TEST_DIRNAME/terminal/fresh" ]
+  [ ! -L "$BATS_TEST_DIRNAME/terminal/fresh/config.json" ]
+  [ ! -e "$BATS_TEST_DIRNAME/terminal/fresh/fresh" ]
+}
+
+@test "terminal: a fresh link into brain is replaced" {
+  mkdir -p "$XDG_CONFIG_HOME" "$TEST_DIR/brain/fresh"
+  ln -s "$TEST_DIR/brain/fresh" "$XDG_CONFIG_HOME/fresh"
+  run_installer
+  [ "$status" -eq 0 ]
+  [ "$(readlink "$XDG_CONFIG_HOME/fresh")" = "$BATS_TEST_DIRNAME/terminal/fresh" ]
+  [ -d "$TEST_DIR/brain/fresh" ]
+}
+
+@test "terminal: a real fresh directory is left alone, only reported" {
+  mkdir -p "$XDG_CONFIG_HOME/fresh"
+  echo '{"theirs": true}' > "$XDG_CONFIG_HOME/fresh/config.json"
+  run_installer
+  [ "$status" -eq 0 ]
+  [ ! -L "$XDG_CONFIG_HOME/fresh" ]
+  [ "$(ls "$XDG_CONFIG_HOME/fresh")" = "config.json" ]
+  grep -q theirs "$XDG_CONFIG_HOME/fresh/config.json"
+  [[ "$output" == *"$XDG_CONFIG_HOME/fresh already exists"* ]]
+}
+
 # ── Symlinks: bin commands ──────────────────────────────────────────────────
 
 @test "bin: commands link to their repo sources" {

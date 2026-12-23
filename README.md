@@ -133,7 +133,7 @@ watch -n1 tail -n 20 ~/.claude/logs/dedicated-tools-hook.sup
 
 ### `terminal/`
 
-Terminal configs: `ghostty/` (Ghostty/Moestty config and icon) and `rex/init.lua` (Rex keybindings, mirroring the Ghostty split and tab keys; notes in `terminal/REX.md`). The installer links every file under `terminal/<app>/` into `$XDG_CONFIG_HOME/<app>/` (default `~/.config/`). A real file already at a destination is left alone and reported. These moved here from brain's `xdg/` on 2026-10-30.
+Terminal configs: `ghostty/` (Ghostty/Moestty config and icon) `rex/init.lua` (Rex keybindings, mirroring the Ghostty split and tab keys; notes in `terminal/REX.md`), and `fresh/` (the fresh editor; notes in `terminal/FRESH.md`). The installer links every file under `terminal/<app>/` into `$XDG_CONFIG_HOME/<app>/` (default `~/.config/`). A real file already at a destination is left alone and reported. `fresh/` is linked as a whole directory instead, because fresh replaces `config.json` when it saves; what it generates there is gitignored, plugins included. These moved here from brain's `xdg/`: Ghostty on 2026-10-30, fresh on 2026-12-23.
 
 ### `install/`
 

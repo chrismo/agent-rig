@@ -497,7 +497,7 @@ if [[ -d "$PI_AGENT_DIR" ]] && [[ -f "$MCP_SHARED_SRC" ]]; then
   echo ""
 fi
 
-# Ghostty and Rex read $XDG_CONFIG_HOME/<app>/. A real file is never overwritten.
+# Terminal apps read $XDG_CONFIG_HOME/<app>/. A real file is never overwritten.
 XDG_CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}"
 link_config() {
   local src="$1" dest="$2"
@@ -510,8 +510,10 @@ link_config() {
   ln -s "$src" "$dest"
   echo "✓ Linked ${dest#"$XDG_CONFIG"/}"
 }
+# fresh saves by renaming over config.json, which would replace a file link.
+link_config "$REPO_DIR/terminal/fresh" "$XDG_CONFIG/fresh"
 for src in "$REPO_DIR"/terminal/*/*; do
-  [[ -f "$src" ]] || continue
+  [[ -f "$src" ]] && [[ "$src" != "$REPO_DIR"/terminal/fresh/* ]] || continue
   link_config "$src" "$XDG_CONFIG/${src#"$REPO_DIR"/terminal/}"
 done
 # Retired tab-status link. Delete once every machine has re-run.

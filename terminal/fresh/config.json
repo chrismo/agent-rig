@@ -1,0 +1,198 @@
+{
+  "theme": "builtin://dracula",
+  "editor": {
+    "auto_save_enabled": true,
+    "nerd_font_icons": true,
+    "auto_save_interval_secs": 2
+  },
+  "active_keybinding_map": "macos",
+  "keybindings": [
+    {
+      "comment": "EditorDeleteLine (ctrl d)",
+      "key": "d",
+      "modifiers": ["ctrl"],
+      "action": "delete_line",
+      "when": "normal"
+    },
+    {
+      "comment": "EditorDuplicate (shift ctrl d)",
+      "key": "d",
+      "modifiers": ["ctrl", "shift"],
+      "action": "duplicate_line",
+      "when": "normal"
+    },
+    {
+      "comment": "GotoFile (shift ctrl r) - quick_open_files: files-only, project-wide (quick_open opens COMMANDS on 0.5.1)",
+      "key": "r",
+      "modifiers": ["ctrl", "shift"],
+      "action": "quick_open_files",
+      "when": "normal"
+    },
+    {
+      "comment": "Ctrl+' -> Quick Open Files. Since #2941 (context beats global), the default's ctrl+' @global quick_open_files is shadowed by macos's ctrl+' @normal jump_to_next_error in normal buffers -- it only fired in markdown-source mode, so it 'worked' in .md repos and did nothing elsewhere. Custom @normal restores it everywhere.",
+      "key": "'",
+      "modifiers": ["ctrl"],
+      "action": "quick_open_files",
+      "when": "normal"
+    },
+    {
+      "comment": "Ctrl+; -> Quick Open Buffers. Same shadowing as ctrl+' (macos's jump_to_previous_error @normal beats default's quick_open_buffers @global on 0.5.1).",
+      "key": ";",
+      "modifiers": ["ctrl"],
+      "action": "quick_open_buffers",
+      "when": "normal"
+    },
+    {
+      "comment": "SelectAll (ctrl shift a) - select_all defaults to Cmd+A only (unreachable); Ctrl+A is line-start",
+      "key": "a",
+      "modifiers": ["ctrl", "shift"],
+      "action": "select_all",
+      "when": "normal"
+    },
+    {
+      "comment": "EditorDeleteToWordStart (ctrl w)",
+      "key": "w",
+      "modifiers": ["ctrl"],
+      "action": "delete_word_backward",
+      "when": "normal"
+    },
+    {
+      "comment": "SaveAll (ctrl s)",
+      "key": "s",
+      "modifiers": ["ctrl"],
+      "action": "save_all",
+      "when": "normal"
+    },
+    {
+      "comment": "FindInPath (ctrl alt g)",
+      "key": "g",
+      "modifiers": ["alt", "ctrl"],
+      "action": "open_live_grep",
+      "when": "normal"
+    },
+    {
+      "comment": "ReformatCode (ctrl alt l)",
+      "key": "l",
+      "modifiers": ["alt", "ctrl"],
+      "action": "format_buffer",
+      "when": "normal"
+    },
+    {
+      "comment": "ShowUsages (ctrl alt f7)",
+      "key": "F7",
+      "modifiers": ["alt", "ctrl"],
+      "action": "lsp_references",
+      "when": "normal"
+    },
+    {
+      "comment": "RecentLocations (shift ctrl e)",
+      "key": "e",
+      "modifiers": ["ctrl", "shift"],
+      "action": "quick_open_buffers",
+      "when": "normal"
+    },
+    {
+      "comment": "ActivateProjectToolWindow (alt 1)",
+      "key": "1",
+      "modifiers": ["alt"],
+      "action": "toggle_file_explorer",
+      "when": "normal"
+    },
+    {
+      "comment": "ActivateTerminalToolWindow (alt t)",
+      "key": "t",
+      "modifiers": ["alt"],
+      "action": "open_terminal",
+      "when": "normal"
+    },
+    {
+      "comment": "MaximizeToolWindow (shift ctrl m)",
+      "key": "m",
+      "modifiers": ["ctrl", "shift"],
+      "action": "toggle_maximize_split",
+      "when": "normal"
+    },
+    {
+      "comment": "CloseContent (ctrl f4)",
+      "key": "F4",
+      "modifiers": ["ctrl"],
+      "action": "close_tab",
+      "when": "normal"
+    },
+    {
+      "comment": "NextTab (ctrl alt right)",
+      "key": "Right",
+      "modifiers": ["alt", "ctrl"],
+      "action": "next_buffer",
+      "when": "normal"
+    },
+    {
+      "comment": "PreviousTab (ctrl alt left)",
+      "key": "Left",
+      "modifiers": ["alt", "ctrl"],
+      "action": "prev_buffer",
+      "when": "normal"
+    },
+    {
+      "comment": "CollapseRegion (ctrl minus)",
+      "key": "-",
+      "modifiers": ["ctrl"],
+      "action": "toggle_fold",
+      "when": "normal"
+    },
+    {
+      "comment": "Command palette, unfiltered - unbound in every preset; Ctrl+T is the '@' symbol variant",
+      "key": "p",
+      "modifiers": ["ctrl", "shift"],
+      "action": "command_palette",
+      "when": "global"
+    },
+    {
+      "comment": "WrapToColumn muscle memory. The plugin binds shift+ctrl+meta+W to 'Wrap Line to Column' and ...+P to 'Wrap Paragraph to Column'; W is the one in the fingers, so it gets the paragraph rewrap here. Non-Cmd alternate, so it survives a terminal. A 3-modifier chord on purpose -- plain alt+<letter> is scarcer real estate.",
+      "key": "w",
+      "modifiers": ["ctrl", "alt", "shift"],
+      "action": "rewrap_paragraph",
+      "when": "normal"
+    },
+    {
+      "comment": "GotoDeclaration (f3). wiki_follow is the wiki-follow plugin: opens the page under the cursor in .txt files, runs lsp_goto_definition everywhere else. Costs find_next.",
+      "key": "F3",
+      "modifiers": [],
+      "action": "wiki_follow",
+      "when": "normal"
+    },
+    {
+      "comment": "Back (shift f3). wiki_back returns to the last link wiki_follow followed; with none left, or outside .txt files, it runs navigate_back. Costs find_previous.",
+      "key": "F3",
+      "modifiers": ["shift"],
+      "action": "wiki_back",
+      "when": "normal"
+    },
+    {
+      "comment": "Back (cmd [), as in browsers and Finder. Rex takes this for Focus Previous Pane unless its init.lua unbinds it.",
+      "key": "[",
+      "modifiers": ["super"],
+      "action": "navigate_back",
+      "when": "normal"
+    },
+    {
+      "comment": "Forward (cmd ]). Same catch as Back (Focus Next Pane); ctrl+] and ctrl+= also go forward.",
+      "key": "]",
+      "modifiers": ["super"],
+      "action": "navigate_forward",
+      "when": "normal"
+    },
+    {
+      "comment": "Option+Right arrives as alt+f on macOS terminals, so this key IS word-right. fresh 0.4.9 fixed the #2941 global-vs-context shadowing, but alt+f STILL resolved to the File menu here without this line -- tested. Likely because a plugin Mode context (vi) never inherits Normal, and Global is the only tier a mode still reaches. Keep until that is understood. Costs the alt+f File menu and prompt_move_word_right in prompts.",
+      "key": "f",
+      "modifiers": ["alt"],
+      "action": "move_word_right",
+      "when": "global"
+    }
+  ],
+  "file_explorer": {
+    "show_hidden": true,
+    "show_gitignored": true,
+    "follow_active_buffer": true
+  }
+}
