@@ -58,8 +58,8 @@ preset) or `mine` (this repo's `config.json`).
 | `Ctrl+Shift+R`    | goto file                  | mine |
 | `Ctrl+Shift+E`    | recent buffers             | mine |
 | `F12`             | go to definition           | base |
-| `F3`              | **follow wiki name** in `.txt`, else go to definition | mine |
-| `Shift+F3`        | back to the last wiki link | mine |
+| `F3`              | **follow file name** in `.txt` `.md` `.adoc`, else go to definition | mine |
+| `Shift+F3`        | back to where you last followed from | mine |
 | `Cmd+[` `Cmd+]`   | navigate back / forward    | mine |
 | `Shift+F12`       | find references            | base |
 | `F8`              | next diagnostic            | base |
@@ -85,7 +85,7 @@ Palette-only, built into fresh (no key yet):
 
 **Written here — not a fresh feature**:
 
-- **Wiki: Follow Link**, **Wiki: Back** — the wiki-follow plugin, in
+- **Follow File**, **Follow Back** — the follow-file plugin, in
   [chrismo/fresh-plugins](https://github.com/chrismo/fresh-plugins). On `F3` and
   `Shift+F3`, so those keys do nothing on a machine without it.
 - **Rewrap Paragraph** — the reflow plugin, in the same repo. Hard-wraps the
