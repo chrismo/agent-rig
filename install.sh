@@ -404,7 +404,7 @@ fi
 # Gated on pi's agent dir already existing: this repo is deployed to machines
 # that will never run pi, and an installer that invents ~/.pi on them is
 # claiming ownership of a tool that is not installed.
-PI_SKILLS=(autopilot consult dialogue kaomoji simplify work-context)
+PI_SKILLS=(autopilot consult dialogue kaomoji outline simplify work-context)
 if [[ -d "$PI_AGENT_DIR" ]]; then
   mkdir -p "$PI_SKILLS_DEST"
   pi_linked=0

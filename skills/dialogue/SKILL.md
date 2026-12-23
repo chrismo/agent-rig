@@ -91,51 +91,19 @@ choose: hand it over here, or leave the mode and do it properly.
 
 ## The backbone
 
+The /outline skill's file, kept the way that skill says: threads, decisions and
+todos, in a pane beside the conversation when in Rex. Load that skill when the
+file starts, and follow it for everything about the file.
+
 `outline` starts it at the door. Otherwise offer one once a third distinct thread
 is in play — not knowing how many threads there are is the situation they arrived
 in, so don't make them predict the shape up front.
 
-`dialogue.md` in the session scratchpad. It dies with the session, which is
-correct: it describes one conversation.
+What's different here: summarising the file is a wall of text on turn one of the
+mode built to prevent walls of text. "Three threads, two still open — where do you
+want to start" is the whole opening.
 
-**Why it exists.** The winding dialogue is itself the context pollution, and it
-pollutes both sides — Claude drifts down the rabbit hole the same way they do.
-The backbone is the small thing either one re-reads to find the spine again.
-
-**Shape.** Three sections, any of which may be empty: the **outline** (what's
-being worked through, nested as deep as it needs, unsettled threads marked open
-inline), the **decisions** (what got settled), the **todos** (work that fell out).
-
-**Write the spine early.** Its whole job is to survive the winding, so it has to
-exist before the winding starts — usually two or three exchanges in, as soon as
-the shape is visible. Don't wait to be asked twice.
-
-**Record a decision the turn it's made.** Not reconstructed at the end from forty
-turns of detour; that reconstruction is the exact failure this prevents. It is
-also the rule that decays first.
-
-**Mark what's soft; unmarked means established.** Tag only the assumed and the
-inferred. Catching up, "we verified this" and "I assumed this and nobody pushed
-back" are different objects, and a flat list flattens them into one bullet — but
-tagging every line is wallpaper, and wallpaper conventions get dropped silently.
-
-**When a premise dies, revise what hung off it.** Edit the line, or strike it.
-Appending a correction underneath the thing it corrects is replaying the
-transcript, which is the whole thing being avoided.
-
-**Re-read it after a long detour**, before answering. It's small, and Claude
-drifts too. A shared anchor, not a deliverable handed over at the end.
-
-**Don't read it back at them.** Summarising the file in full is a wall of text on
-turn one of the mode built to prevent walls of text. "Three threads, two still
-open — where do you want to start" is the whole opening.
-
-The honest limit: a database cannot fail to invalidate. Claude can, silently, and
-a stale line looks exactly as confident as a fresh one. When the user says "wait,
-didn't we rule that out?", the hand-rolled version has found its ceiling.
-
-The writes are tool calls and will be visible. Do it anyway, and don't narrate
-them.
+`/dialogue off` ends the mode, not the outline.
 
 ## Scope
 

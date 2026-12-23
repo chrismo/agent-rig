@@ -560,7 +560,7 @@ EOF
   run_installer
   [ "$status" -eq 0 ]
   local skill
-  for skill in dialogue simplify consult; do
+  for skill in dialogue outline simplify consult; do
     [ -L "$PI_CODING_AGENT_DIR/skills/$skill" ]
     [ "$(readlink "$PI_CODING_AGENT_DIR/skills/$skill")" = "$BATS_TEST_DIRNAME/skills/$skill" ]
     [ -f "$PI_CODING_AGENT_DIR/skills/$skill/SKILL.md" ]
