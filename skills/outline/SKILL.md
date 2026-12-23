@@ -58,6 +58,11 @@ because it's believed. Plenty of turns change nothing; leave the file alone then
 **Record a decision the turn it's made.** Not reconstructed at the end from forty
 turns of detour; that reconstruction is the exact failure this prevents.
 
+**Move the `(now)` mark when the conversation moves.** It goes on the one outline
+item being worked on, and nowhere else. The pane opens that thread and folds the
+others, so a mark left behind hides the thread everyone is in. Take it off when
+nothing is in hand.
+
 **Write the spine early**, as soon as the shape is visible, usually two or three
 exchanges in. Its job is to survive the winding, so it has to exist first.
 
@@ -77,7 +82,7 @@ Three sections, any of which may be empty:
 ```markdown
 # Outline
 - a thread
-  - something under it
+  - what's being worked on (now)
   - something unsettled (open)
 
 # Decisions
@@ -88,7 +93,8 @@ Three sections, any of which may be empty:
 - [x] work that's done
 ```
 
-The pane highlights `(open)` and dims finished todos, so write them that way.
+The pane highlights `(open)` and `(now)`, and folds finished todos into one line,
+so write them that way, and leave finished todos in the file.
 Keep items to a line or so: it's a narrow pane, and the detail is in the
 conversation.
 
