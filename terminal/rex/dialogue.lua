@@ -183,8 +183,11 @@ local function copy_and_return(self)
   if e == nil then return end
   if e.group then return fold(self, e, not e.folded) end
   self:copy(e.text)
-  local went = self.options.agent and rex.session.focus_block{ block_id = self.options.agent }
-  self.state.copied = not went
+  -- The app ignores a copy from a pane that has already lost focus.
+  self:after(0.2, function()
+    local went = self.options.agent and rex.session.focus_block{ block_id = self.options.agent }
+    self.state.copied = not went
+  end)
 end
 
 local function layout(entries, width)

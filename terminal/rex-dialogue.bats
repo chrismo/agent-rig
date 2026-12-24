@@ -41,8 +41,9 @@ dofile(file)
 
 function open(md)
   files["/d.md"] = md
-  local b = { options = { path = "/d.md" }, state = {}, ticks = {} }
+  local b = { options = { path = "/d.md" }, state = {}, ticks = {}, timers = {} }
   function b:every(_, fn) self.ticks[#self.ticks + 1] = fn end
+  function b:after(_, fn) self.timers[#self.timers + 1] = fn end
   function b:set_title(t) self.title = t end
   function b:copy(text) self.copied = text end
   def.create(b)
@@ -50,6 +51,7 @@ function open(md)
 end
 function edit(b, md) files["/d.md"] = md for _, fn in ipairs(b.ticks) do fn(b) end end
 function press(b, ...) for _, k in ipairs({ ... }) do def.keys[k](b) end end
+function wait(b) local due = b.timers b.timers = {} for _, fn in ipairs(due) do fn(b) end end
 function selected(b) return def.methods.selected.run(b) end
 function screen(b, w, h)
   local rows, styles = {}, {}
@@ -136,8 +138,14 @@ LUA
 @test "enter copies the line and goes to the agent that opened the pane" {
   check '
     local b = open(DOC) b.options.agent = "block:agent" press(b, "down", "down", "enter")
-    eq(b.copied, "tokens (open)") eq(focused, "block:agent")
+    eq(b.copied, "tokens (open)") wait(b) eq(focused, "block:agent")
     lacks((screen(b, 40, 20)), "copied")'
+}
+
+@test "enter leaves the pane only after the copy, which the app ignores from an unfocused pane" {
+  check '
+    local b = open(DOC) b.options.agent = "block:agent" press(b, "enter")
+    eq(b.copied, "Outline") eq(focused, nil) wait(b) eq(focused, "block:agent")'
 }
 
 @test "the copied line has no (now) in it" {
@@ -146,9 +154,9 @@ LUA
 
 @test "without an agent, or when its pane is gone, enter copies and says so until the next key" {
   check '
-    local b = open(DOC) press(b, "enter") eq(b.copied, "Outline") eq(focused, nil)
+    local b = open(DOC) press(b, "enter") wait(b) eq(b.copied, "Outline") eq(focused, nil)
     has((screen(b, 40, 6)), "copied") press(b, "down") lacks((screen(b, 40, 6)), "copied")
-    gone = true b.options.agent = "block:agent" press(b, "enter")
+    gone = true b.options.agent = "block:agent" press(b, "enter") wait(b)
     eq(b.copied, "parser") has((screen(b, 40, 6)), "copied")'
 }
 
