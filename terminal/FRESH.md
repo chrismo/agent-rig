@@ -88,6 +88,9 @@ Palette-only, built into fresh (no key yet):
 - **Follow File**, **Follow Back** — the follow-file plugin, in
   [chrismo/fresh-plugins](https://github.com/chrismo/fresh-plugins). On `F3` and
   `Shift+F3`, so those keys do nothing on a machine without it.
+- **Git Changes: Toggle Dock** — the git-changes plugin, in the same repo. A
+  pane on the right listing only the changed files, grouped as conflicts /
+  staged / unstaged / untracked. Palette-only so far.
 - **Rewrap Paragraph** — the reflow plugin, in the same repo. Hard-wraps the
   paragraph under the cursor. Nothing in the registry replaces it.
   Bound to `Ctrl+Shift+Alt+W`; also in the palette.
