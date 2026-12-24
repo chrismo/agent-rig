@@ -6,6 +6,7 @@
 # Tests: CLAUDE_SESSIONS_META_DIR overrides the registry, REX_PANE_NAME_FOREGROUND=1 stays attached.
 
 set -u
+export ASDF_SUPERDB_VERSION=0.4.0
 
 [[ -n "${REX_BLOCK:-}" ]] || exit 0
 
@@ -62,7 +63,7 @@ rename() {
 # One "window tab block pane" line per block. super emits each window's row
 # ahead of its blocks' rows and bash carries the window along: carrying an outer
 # value into a nested unnest is spelled differently before and after superdb
-# 0.5.0, and the super on PATH depends on the directory's .tool-versions.
+# 0.5.0, and a super from Homebrew ignores the asdf pin.
 rows() {
   local snapshot k a c w="" t=""
   snapshot=$(rex window ls -s "$REX_BLOCK" --json 2>/dev/null) || return 0
