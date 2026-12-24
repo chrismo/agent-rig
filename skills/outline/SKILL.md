@@ -91,7 +91,8 @@ sides; Claude drifts down the rabbit hole too.
 
 Only when asked, because it removes things the user may still want:
 
-1. Copy the file to `NAME-before-tidy.md` beside it.
+1. Copy the file to `NAME-before-tidy.md` beside it, or `-2`, `-3` and so on if
+   that's taken. Never overwrite an earlier copy.
 2. Shrink every settled thread, and merge the ones that became one thing.
 3. Remove finished todos, and decisions that are overturned or can't come up
    again ("build the outline first", once it's built). A decision that still
