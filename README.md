@@ -123,9 +123,9 @@ settings merge (same split as `bin/lemma-install` and the lemmalog engine).
 Four more things cross over into pi, all from `install.sh`:
 
 **Skills.** pi discovers any directory with a `SKILL.md` under `~/.pi/agent/skills/`,
-so the harness-agnostic skills here are symlinked there too — `autopilot`,
-`dialogue`, `kaomoji`, `outline`, `work-context`. It's an allowlist, not a glob: most skills
-in this repo instruct Claude-only tools (`issue-upkeep` and `survey` spawn Agents), and
+so the harness-agnostic skills here are symlinked there too — `consult`,
+`dialogue`, `kaomoji`, `outline`, `simplify`, `work-context`. It's an allowlist, not a glob: most skills
+in this repo instruct Claude-only tools (`issue-upkeep` spawns Agents), and
 a skill telling pi to use a tool pi doesn't have is worse than no skill at all.
 
 **Agents.** When Pi's agent directory already exists, `install.sh` generates
