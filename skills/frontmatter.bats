@@ -69,7 +69,7 @@ check_frontmatter() {
 }
 
 @test "every SKILL.md has frontmatter a strict YAML parser accepts" {
-  run check_frontmatter "$REPO"/skills/*/SKILL.md
+  run check_frontmatter "$REPO"/skills/*/SKILL.md "$REPO"/experiments/*/skills/*/SKILL.md
   [ "$status" -ne 77 ] || skip "no strict YAML parser available (pi or ruby)"
   [ "$status" -eq 0 ]
   [ -z "$output" ]

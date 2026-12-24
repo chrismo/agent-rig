@@ -34,6 +34,14 @@ doc's verification claims, which inherited the doc's staleness and gave it a
 proof tree — worse than the markdown table, because it looked authoritative.
 Observations now come only from tests that ran.
 
+## Not installed
+
+Since 2026-12-24 `install.sh` wires none of this. To run the loop again: link
+`skills/*` here into `~/.claude/skills/`, add `hooks/lemma-commit.sh`
+(PostToolUse, Bash) and `hooks/lemma-brief.sh` (SessionStart) back to the hooks
+in `install.sh`, then `touch ~/.claude/lemmalog/enabled`. `bin/lemma-info` reads
+only that marker, so it says the hooks are on whether or not they are wired.
+
 ## Use
 
 ```sh

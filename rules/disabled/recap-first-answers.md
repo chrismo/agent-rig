@@ -13,7 +13,7 @@ Default to recap-styled answers: the conclusion first, then the few load-bearing
 - an assumption not verified, a claim without evidence
 - an action that's hard to reverse or outward-facing
 
-Never defer one of those to "ask if you want detail." Compressing bad news out of a recap is the failure mode this rule is most likely to cause — see [[theory-vs-fact]] and [[verify-before-closing]].
+Never defer one of those to "ask if you want detail." Compressing bad news out of a recap is the failure mode this rule is most likely to cause.
 
 **Scope.** This governs answers in conversation. It does NOT apply to artifacts whose form requires completeness — PR descriptions, plans, commit messages, review findings, documentation — or to progress narration during long-running work, where silence reads as "no idea what just happened to my repo."
 

@@ -8,27 +8,20 @@ Opinionated customizations for [Claude Code](https://docs.anthropic.com/en/docs/
 
 Custom agent definitions (`.md` files) that get symlinked into `~/.claude/agents/`:
 
-- **architecture-reviewer** — infrastructure and system design review
 - **bash-reviewer** — bash code review and best practices
-- **code-quality** — duplication, complexity, debug artifacts
-- **design-reviewer** — DRY, SOLID, clean code
 - **security-reviewer** — secrets, API security, infrastructure
-- **superdb-expert** — SuperDB query specialist
-- **test-expert** — test design, debugging failures, coverage
 
 ### `rules/`
 
 User-level rules (`.md` files) symlinked into `~/.claude/rules/`. Loaded at the start of every Claude Code session across all projects.
 
 - **tdd-preference** — prefer test-first when modifying code with an existing test suite; flag when coverage is missing
-- **theory-vs-fact** — distinguish unproven theories from observed facts; don't present assumptions as conclusions
-- **verify-before-closing** — don't assume a task is done after a PR merge; validate in production and close out remaining work
+- **verify-before-closing** — after a merge, check production, clean up the ticket, branch and worktree, and name deferred work
 
 ### `bin/`
 
 CLI tools symlinked into `~/.local/bin/`:
 
-- **permissions-audit** — consolidate allow/deny permission rules across git worktrees and global settings. Run from a repo root to discover `.claude/settings.local.json` in all worktrees plus `~/.claude/settings.json`. Flags: `--local-only` (skip global), `--sup` (structured output for piping into `super`).
 - **claude-src** — search Claude Code's own source, extracted from the installed binary. `claude-src '[uds-messaging]'`. See [docs/reading-the-claude-binary.md](docs/reading-the-claude-binary.md).
 - **wt-new** — `wt-new <branch>` creates a git worktree beside the current one and runs the repo's setup hook. Prints the new path on stdout. See [docs/worktree-setup-hook.md](docs/worktree-setup-hook.md).
 - **wt** — fuzzy-select a worktree of the current repo and print its path.
@@ -50,7 +43,6 @@ source ~/modev/agent-rig/shell/rig.zsh
 
 User-level skills symlinked into `~/.claude/skills/`:
 
-- **/goal-compose** — turn a rough intent into a paste-ready condition for the built-in `/goal` command (measurable, self-verifying, self-terminating)
 - **/simplify** — simplify changes, especially by removing comments that merely narrate code
 - **/rexr** — Rex moves for Claude: spawn, takeover, watch, tidy. Adds to Rex's own `/rex` guide (installed by `rex skill setup`, not this repo), which is why it isn't named `rex`
 
@@ -96,48 +88,13 @@ Requires `super` (`brew install superdb/tap/super`).
 
 ### `hooks/`
 
-**Auto-sandbox** (`ensure-sandbox.sh`) — a `SessionStart` hook that ensures sandbox mode is enabled on every new session, resume, and clear. Merges `sandbox.enabled: true` into `.claude/settings.local.json` using `super`. This is necessary because sandbox config only takes effect from `settings.local.json` — user-level and project-level `settings.json` are ignored.
+**Internals drift** (`internals-drift.sh`) — a `SessionStart` hook that warns when Claude Code has moved past the version agent-rig's internals were last verified against. See [docs/internals-contract.md](docs/internals-contract.md).
 
-*Per-repo setup:* the hook also writes `sandbox.filesystem.allowWrite: [".claude/tmp", "tmp"]`, so a repo relying on it should have both directories present and gitignored — otherwise bash writes there are sandbox violations. Gitignore `.claude/settings.local.json` too, since that's the file the hook rewrites on every session:
-
-```bash
-mkdir -p tmp .claude/tmp
-printf '%s\n' '.claude/settings.local.json' '.claude/tmp/' 'tmp/' >> .gitignore
-```
-
-**Dedicated tool enforcement** (`use-dedicated-tools.sh`) — a `PreToolUse` hook that intercepts Bash tool calls and denies commands that should use Claude Code's dedicated tools instead. This keeps Claude using the right tool for the job and avoids unnecessary permission prompts.
-
-Denies CLI commands that have better built-in equivalents:
-
-| Denied command | Use instead |
-|----------------|-------------|
-| `grep`, `rg` | Grep tool |
-| `find` | Glob tool |
-| `cat`, `head`, `tail` | Read tool |
-| `sed`, `awk` | Edit tool |
-| `echo`/`printf` with `>` redirect | Write tool |
-| `super` CLI | SuperDB MCP tools |
-| `python`/`python3` with json ops | SuperDB MCP tools |
-
-**Compound command blocking** — denies pipes (`|`), chains (`&&`, `||`), and semicolons (`;`), which typically trigger permission prompts and can be broken into separate tool calls.
-
-**Trade-off:** Both of these increase token usage — denied commands cost a round-trip, and splitting compound commands into separate tool calls means more calls (and more tokens) than a single one-liner would have used. The bet is that fewer permission prompts and better tool usage are worth the extra tokens.
-
-Denied commands get a JSON response telling Claude which tool to use instead. Logs decisions to `~/.claude/logs/dedicated-tools-hook.sup`. Includes a bats test suite.
-
-Monitor the log in a separate terminal:
-
-```bash
-watch -n1 tail -n 20 ~/.claude/logs/dedicated-tools-hook.sup
-```
+`lemma-commit.sh` and `lemma-brief.sh` belong to the lemmalog experiment and are not installed. See [experiments/lemmalog/README.md](experiments/lemmalog/README.md).
 
 ### `terminal/`
 
 Terminal configs: `ghostty/` (Ghostty/Moestty config and icon) `rex/init.lua` (Rex keybindings, mirroring the Ghostty split and tab keys; notes in `terminal/REX.md`), and `fresh/` (the fresh editor; notes in `terminal/FRESH.md`). The installer links every file under `terminal/<app>/` into `$XDG_CONFIG_HOME/<app>/` (default `~/.config/`). A real file already at a destination is left alone and reported. `fresh/` is linked as a whole directory instead, because fresh replaces `config.json` when it saves; what it generates there is gitignored, plugins included. These moved here from brain's `xdg/`: Ghostty on 2026-10-30, fresh on 2026-12-23.
-
-### `install/`
-
-- **`claude-bundle-spec.md`** — design spec for a future `claude-bundle init` CLI that sets up new repos with common settings, templates, and preferences
 
 ### `pi/`
 
@@ -168,8 +125,7 @@ Four more things cross over into pi, all from `install.sh`:
 **Skills.** pi discovers any directory with a `SKILL.md` under `~/.pi/agent/skills/`,
 so the harness-agnostic skills here are symlinked there too — `autopilot`,
 `dialogue`, `kaomoji`, `outline`, `work-context`. It's an allowlist, not a glob: most skills
-in this repo instruct Claude-only tools (`goal-compose` drives `/goal`, `consult`
-needs `SendMessage`, the `lemma-*` skills call `lemmalog_*` MCP tools by name), and
+in this repo instruct Claude-only tools (`issue-upkeep` and `survey` spawn Agents), and
 a skill telling pi to use a tool pi doesn't have is worse than no skill at all.
 
 **Agents.** When Pi's agent directory already exists, `install.sh` generates
@@ -231,11 +187,7 @@ reason the pi install is gated.
 
 ### `docs/`
 
-- **`claude-rig-breakout-spec.md`** — how this repo (then named claude-rig) was extracted from a monorepo
-- **`multi-session-coordination.md`** — notes on orchestrating multiple Claude sessions
 - **`reading-the-claude-binary.md`** — how `claude-src` gets Claude Code's source out of the shipped binary, and what it has settled so far
-- **`mcp-slack.md`** — Slack MCP integration research
-- **`block-claude-plugin.sh`** — script to block the JetBrains Claude plugin (if you prefer Claude Code over the IDE plugin)
 
 ## Install
 
@@ -253,14 +205,12 @@ cd agent-rig
 
 The installer:
 1. Configures `~/.claude/settings.json` with the statusline command
-2. Installs Claude hooks that report session state to Rex's Activity filter (`bin/rex-status`; a no-op outside Rex), and label each agent's Rex pane after the session or its directory (`bin/rex-pane-name`)
-3. Installs the `PreToolUse` hook to enforce dedicated tools and block compound Bash commands
-4. Installs `SessionStart` hooks to auto-enable sandbox on startup, resume, and clear
-5. Merges `permissions/{allow,deny}.sup` into `~/.claude/settings.json`
-6. Merges `sandbox/allow-write.sup` into the sandbox allowWrite list
-7. Symlinks skills into `~/.claude/skills/`
-8. Symlinks agents into `~/.claude/agents/`
-9. Symlinks rules into `~/.claude/rules/`
+2. Installs Claude hooks that report session state to Rex's Activity filter (`bin/rex-status`; a no-op outside Rex), and label each agent's Rex pane after the session or its directory (`bin/rex-pane-name`), and warn when Claude Code has moved past the verified version
+3. Merges `permissions/{allow,deny}.sup` into `~/.claude/settings.json`
+4. Merges `sandbox/allow-write.sup` into the sandbox allowWrite list
+5. Symlinks skills into `~/.claude/skills/`
+6. Symlinks agents into `~/.claude/agents/`
+7. Symlinks rules into `~/.claude/rules/`
 
 ## Dependencies
 

@@ -47,7 +47,7 @@ because it was compressed, never because less was thought.
 a step skipped, an assumption not verified, a claim with no evidence, an action
 that's hard to reverse — said outright, however short the turn. It matters *more*
 here: someone catching up believes what they're told, because checking is exactly
-what they can't do right now. See [[theory-vs-fact]] and [[verify-before-closing]].
+what they can't do right now.
 
 ## The register
 

@@ -41,7 +41,7 @@ setup() {
 }
 
 # Feed a PostToolUse payload. Piped, never a <<< here-string: bash 3.2 (the
-# macOS default) mangles those, as hooks/use-dedicated-tools.sh:37 warns.
+# macOS default) mangles those.
 fire() {
   local cmd="$1" cwd="${2:-$REPO}"
   run bash -c "printf '%s' '{\"hook_event_name\":\"PostToolUse\",\"tool_name\":\"Bash\",\"cwd\":\"$cwd\",\"tool_input\":{\"command\":\"$cmd\"},\"tool_response\":{}}' | '$HOOK'"

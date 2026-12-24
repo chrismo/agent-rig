@@ -313,7 +313,7 @@ EOF
 
 @test "the default store is not named for the contract experiment" {
   # experiments/lemmalog models one repo's internals contract. The MCP store is
-  # a global one keyed by repo, per skills/lemma-drain/SKILL.md — naming it
+  # a global one keyed by repo, per experiments/lemmalog/skills/lemma-drain/SKILL.md — naming it
   # agent-rig-contract implies a per-repo store that does not exist.
   run grep -c 'agent-rig-contract' "$I"
   [ "$output" -eq 0 ]

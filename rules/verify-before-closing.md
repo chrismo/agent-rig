@@ -1,9 +1,7 @@
-## Don't assume a task is done
+## Merged isn't done
 
-Merging a PR is almost never the end of a task. When the user says they merged or deployed, acknowledge it but pivot to what's next:
+When something merges or deploys, say what's left rather than declaring victory:
 
-- Validate in production — did it actually work?
-- Close out remaining tasks, update shared context
-- Check for follow-up work that was deferred
-
-More broadly: when a milestone is reached, ask what's left rather than declaring victory.
+- Did it work in production? Check, or say how to.
+- Offer the cleanup: close or update the ticket, delete the merged branch, remove its worktree.
+- Name any follow-up work that was deferred.

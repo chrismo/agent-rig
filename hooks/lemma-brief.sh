@@ -27,7 +27,7 @@ export ASDF_SUPERDB_VERSION=0.4.0
 QUEUE="${AGENT_RIG_LEMMA_QUEUE:-$HOME/.claude/lemmalog/pending.tsv}"
 MARKER="${AGENT_RIG_LEMMA_MARKER:-$HOME/.claude/lemmalog/enabled}"
 
-# One global store, keyed by repo — see skills/lemma-drain/SKILL.md. Must match
+# One global store, keyed by repo — see experiments/lemmalog/skills/lemma-drain/SKILL.md. Must match
 # the default in bin/lemma-install, which is what tells the MCP server where to
 # write; a disagreement fails silently, with the store filling up correctly
 # while this brief reports it empty forever. bin/lemma-install.bats pins them.

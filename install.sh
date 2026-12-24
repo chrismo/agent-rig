@@ -14,6 +14,15 @@ left_by_rename() {
   [[ -L "$1" ]] && [[ ! -e "$1" ]] && [[ "$(readlink "$1")" == */claude-rig/* ]]
 }
 
+prune_dangling_links() {
+  local dest_dir="$1" src_dir="$2" link
+  for link in "$dest_dir"/*; do
+    if [[ -L "$link" ]] && [[ ! -e "$link" ]] && { [[ "$(readlink "$link")" == "$src_dir/"* ]] || left_by_rename "$link"; }; then
+      rm "$link"
+    fi
+  done
+}
+
 # Ensure .claude directory exists
 mkdir -p "$CLAUDE_DIR"
 
@@ -61,7 +70,7 @@ echo ""
 
 # Merge agent-rig hooks into settings.json.
 #
-# Pattern: `values {...{hooks:{}}, ...this} | values {...this, hooks: {...this.hooks, Y: [...]}} | drop hooks.X`
+# Pattern: `values {...{hooks:{}}, ...this} | values {...this, hooks: {...this.hooks, Y: [...]}}`
 #   - `values {...{hooks:{}}, ...this}` defaults hooks to {} only when it is absent:
 #     the spread of `this` comes second, so a real hooks record wins. Do NOT use
 #     `put hooks := {}` here — put REPLACES the field rather than merging into it,
@@ -70,13 +79,9 @@ echo ""
 #     user's own SubagentStop, PreCompact, etc.).
 #   - Named keys after the spread (Y, Z, ...) override per-event-type: agent-rig owns
 #     those event types entirely, replacing whatever was there.
-#   - `drop hooks.X` removes hook event types agent-rig used to manage but no longer
-#     does (otherwise stale entries would linger forever — spread can't subtract).
-#     It runs LAST, after the named keys above have guaranteed hooks is non-empty:
-#     dropping the sole field of a nested record makes super emit no record at all,
-#     which would write an empty settings.json.
-# When retiring a hook event type from agent-rig, ADD it to the `drop` list so it
-# disappears from existing settings.json on next install.
+# The spread can't subtract, so a retired hook event type needs its own removal
+# after this merge. Not before: dropping the sole field of a nested record makes
+# super emit no record at all, which would write an empty settings.json.
 # SessionStart is replaced wholesale except Rex's own entry (`rex skill setup`).
 # SessionEnd keeps the user's own entries; only the rex-pane-name one is agent-rig's.
 new_settings=$(
@@ -107,13 +112,6 @@ new_settings=$(
         type: 'command',
         command: 'rex-status working > /dev/null 2>&1 || true'
       }]
-    }, {
-      matcher: 'Bash',
-      hooks: [{
-        type: 'command',
-        command: '${LEMMA_COMMIT_HOOK}',
-        timeout: 10
-      }]
     }],
     Stop: [{
       matcher: '',
@@ -122,25 +120,11 @@ new_settings=$(
         command: 'rex-status done > /dev/null 2>&1 || true'
       }]
     }],
-    PreToolUse: [{
-      matcher: 'Bash',
-      hooks: [{
-        type: 'command',
-        command: '${DEDICATED_TOOLS_HOOK}'
-      }]
-    }],
     SessionStart: [{
       matcher: '',
       hooks: [{
         type: 'command',
         command: '${INTERNALS_DRIFT_HOOK}'
-      }]
-    }, {
-      matcher: '',
-      hooks: [{
-        type: 'command',
-        command: '${LEMMA_BRIEF_HOOK}',
-        timeout: 10
       }]
     }, {
       matcher: '',
@@ -161,8 +145,27 @@ new_settings=$(
 
 echo "$new_settings" > "$SETTINGS_FILE"
 
-echo "✓ Installed hooks (UserPromptSubmit, PostToolUse, PermissionRequest, Stop, PreToolUse, SessionStart, SessionEnd)"
+echo "✓ Installed hooks (UserPromptSubmit, PostToolUse, PermissionRequest, Stop, SessionStart, SessionEnd)"
 echo ""
+
+# Remove the retired use-dedicated-tools hook, keeping any PreToolUse hooks of
+# the user's own. Delete once every machine has re-run.
+if grep -q 'use-dedicated-tools\.sh' "$SETTINGS_FILE"; then
+  new_settings=$(
+    super -J -c "values {...this, hooks: {...this.hooks,
+      PreToolUse: [unnest this.hooks.PreToolUse
+        | values {...this, hooks: [unnest this.hooks | where not grep('use-dedicated-tools.sh', this.command)]}
+        | where len(this.hooks) > 0]
+    }}" "$SETTINGS_FILE"
+  )
+  echo "$new_settings" > "$SETTINGS_FILE"
+  if [[ "$(super -f line -c 'len(this.hooks.PreToolUse)' "$SETTINGS_FILE")" == 0 ]]; then
+    new_settings=$(super -J -c 'drop hooks.PreToolUse' "$SETTINGS_FILE")
+    echo "$new_settings" > "$SETTINGS_FILE"
+  fi
+  echo "✓ Removed the retired use-dedicated-tools hook"
+  echo ""
+fi
 
 # Drop CLAUDE_AUTOCOMPACT_PCT_OVERRIDE, which this installer used to set to 16.
 # It is removed rather than left alone because the var still drives when Claude
@@ -374,15 +377,7 @@ if [[ -d "$SKILLS_SRC" ]]; then
     fi
   done
 
-  # Prune orphaned symlinks for skills deleted from the repo. The loops above
-  # only add/update; without this a removed skill lingers as a dangling symlink.
-  # Scope to broken links pointing into $SKILLS_SRC so the user's own symlinks
-  # (pointing elsewhere) are never touched.
-  for dest in "$SKILLS_DEST"/*; do
-    if [[ -L "$dest" ]] && [[ ! -e "$dest" ]] && { [[ "$(readlink "$dest")" == "$SKILLS_SRC/"* ]] || left_by_rename "$dest"; }; then
-      rm "$dest"
-    fi
-  done
+  prune_dangling_links "$SKILLS_DEST" "$SKILLS_SRC"
 
   if [[ $count -gt 0 ]]; then
     echo "✓ Installed $count user-level skill(s)"
@@ -396,8 +391,7 @@ fi
 # (docs/skills.md in the pi package), so one source can feed both harnesses.
 #
 # An allowlist, not a glob, and a short one. Most skills here instruct tools that
-# exist only in Claude Code — goal-compose drives /goal, the lemma-* skills
-# call lemmalog_* MCP tools by name — and a skill
+# exist only in Claude Code — issue-upkeep and survey spawn Agents — and a skill
 # that tells pi to use a tool pi does not have is worse than an absent skill.
 # When a skill stops depending on Claude-only tools, add it here.
 #
@@ -554,6 +548,27 @@ if [[ -d "$SKILLS_SRC/simplify" ]]; then
   fi
 fi
 
+# pi and OpenCode get generated copies of the agents, which carry no link back to
+# this repo, so a deleted agent has to be named here to be removed from them. The
+# description it shipped with tells our copy from the user's own of that name.
+RETIRED_AGENTS=(
+  "architecture-reviewer|Expert in infrastructure and system architecture."
+  "code-quality|Code quality specialist for detecting duplication"
+  "design-reviewer|Expert in software design principles"
+  "superdb-expert|Expert in SuperDB queries and data transformations."
+  "test-expert|Testing specialist for designing tests"
+)
+remove_retired_agents() {
+  local dest_dir="$1" entry file
+  for entry in "${RETIRED_AGENTS[@]}"; do
+    file="$dest_dir/${entry%%|*}.md"
+    if [[ -f "$file" ]] && grep -qF "description: \"${entry#*|}" "$file"; then
+      rm "$file"
+      echo "✓ Removed retired agent $file"
+    fi
+  done
+}
+
 # Install user-level agents
 if [[ -d "$AGENTS_SRC" ]]; then
   mkdir -p "$AGENTS_DEST"
@@ -575,6 +590,8 @@ if [[ -d "$AGENTS_SRC" ]]; then
     fi
   done
 
+  prune_dangling_links "$AGENTS_DEST" "$REPO_DIR/agents"
+
   if [[ $count -gt 0 ]]; then
     echo "✓ Installed $count user-level agent(s):"
     for agent_file in "$AGENTS_DEST"/*.md; do
@@ -590,6 +607,7 @@ fi
 # The subagent extension discovers <agent dir>/agents/*.md, not Claude's agents.
 if [[ -d "$PI_AGENT_DIR" ]] && [[ -d "$AGENTS_SRC" ]]; then
   mkdir -p "$PI_AGENTS_DEST"
+  remove_retired_agents "$PI_AGENTS_DEST"
   count=0
   for agent_file in "$AGENTS_SRC"/*.md; do
     [[ -f "$agent_file" ]] || continue
@@ -642,6 +660,7 @@ fi
 # dir on machines that do not run OpenCode.
 if [[ -d "$OPENCODE_CONFIG_DIR" ]] && [[ -d "$AGENTS_SRC" ]]; then
   mkdir -p "$OPENCODE_AGENTS_DEST"
+  remove_retired_agents "$OPENCODE_AGENTS_DEST"
   count=0
   for agent_file in "$AGENTS_SRC"/*.md; do
     [[ -f "$agent_file" ]] || continue
@@ -714,6 +733,8 @@ if [[ -d "$RULES_SRC" ]]; then
       count=$((count + 1))
     fi
   done
+
+  prune_dangling_links "$RULES_DEST" "$RULES_SRC"
 
   if [[ $count -gt 0 ]]; then
     echo "✓ Installed $count user-level rule(s):"

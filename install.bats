@@ -68,9 +68,7 @@ settings_absent() {
   type=$(settings_get 'this.statusLine.type')
   [ "$type" = "command" ]
 
-  local matcher
-  matcher=$(settings_get 'this.hooks.PreToolUse[0].matcher')
-  [ "$matcher" = "Bash" ]
+  settings_absent 'this.hooks.PreToolUse'
 
   for event in UserPromptSubmit PermissionRequest PostToolUse Stop; do
     local count
@@ -112,26 +110,61 @@ EOF
   [ "$session_url" = "false" ]
 }
 
-@test "fresh install: drift and lemmalog hooks" {
+@test "fresh install: drift hook, and nothing from lemmalog" {
   run_installer
   [ "$status" -eq 0 ]
-  local count drift brief cmd matcher
+  local count drift
   count=$(settings_get 'len(this.hooks.SessionStart)')
-  [ "$count" -eq 3 ]
+  [ "$count" -eq 2 ]
   drift=$(settings_get 'this.hooks.SessionStart[0].hooks[0].command')
   [[ "$drift" == *"internals-drift.sh"* ]] || false
-  brief=$(settings_get 'this.hooks.SessionStart[1].hooks[0].command')
-  [[ "$brief" == *"lemma-brief.sh"* ]]
-
   count=$(settings_get 'len(this.hooks.PostToolUse)')
-  [ "$count" -eq 2 ]
-  matcher=$(settings_get 'this.hooks.PostToolUse[1].matcher')
-  [ "$matcher" = "Bash" ]
-  cmd=$(settings_get 'this.hooks.PostToolUse[1].hooks[0].command')
-  [[ "$cmd" == *"lemma-commit.sh"* ]]
+  [ "$count" -eq 1 ]
+  ! grep -q 'lemma' "$CLAUDE_DIR/settings.json" || false
+  ! compgen -G "$CLAUDE_DIR/skills/lemma-*" || false
+}
 
-  # A prefix prefilter misses compound commands like cd <repo> && git commit.
-  settings_absent 'this.hooks.PostToolUse[1].hooks[0].if'
+@test "upgrade: lemmalog hooks and skill links from an earlier install are removed" {
+  cat > "$CLAUDE_DIR/settings.json" <<'EOF'
+{"hooks": {
+  "PostToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": "/repo/hooks/lemma-commit.sh", "timeout": 10}]}],
+  "SessionStart": [{"matcher": "", "hooks": [{"type": "command", "command": "/repo/hooks/lemma-brief.sh", "timeout": 10}]}]
+}}
+EOF
+  mkdir -p "$CLAUDE_DIR/skills"
+  ln -s "$BATS_TEST_DIRNAME/skills/lemma-drain/" "$CLAUDE_DIR/skills/lemma-drain"
+  run_installer
+  [ "$status" -eq 0 ]
+  ! grep -q 'lemma' "$CLAUDE_DIR/settings.json" || false
+  [ ! -L "$CLAUDE_DIR/skills/lemma-drain" ]
+}
+
+@test "upgrade: the retired PreToolUse hook is removed, and the empty event with it" {
+  cat > "$CLAUDE_DIR/settings.json" <<'EOF'
+{"hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": "/repo/hooks/use-dedicated-tools.sh"}]}]}}
+EOF
+  run_installer
+  [ "$status" -eq 0 ]
+  ! grep -q 'PreToolUse' "$CLAUDE_DIR/settings.json" || false
+  [ "$(settings_get 'this.hooks.Stop[0].matcher')" = "" ]
+}
+
+@test "upgrade: PreToolUse hooks of the user's own outlive the retired one" {
+  cat > "$CLAUDE_DIR/settings.json" <<'EOF'
+{"hooks": {"PreToolUse": [
+  {"matcher": "Bash", "hooks": [
+    {"type": "command", "command": "/repo/hooks/use-dedicated-tools.sh"},
+    {"type": "command", "command": "my-bash-guard"}]},
+  {"matcher": "Edit", "hooks": [{"type": "command", "command": "my-edit-guard", "timeout": 5}]}
+]}}
+EOF
+  run_installer
+  [ "$status" -eq 0 ]
+  ! grep -q 'use-dedicated-tools' "$CLAUDE_DIR/settings.json" || false
+  [ "$(settings_get 'len(this.hooks.PreToolUse)')" -eq 2 ]
+  [ "$(settings_get 'this.hooks.PreToolUse[0].hooks[0].command')" = "my-bash-guard" ]
+  [ "$(settings_get 'this.hooks.PreToolUse[1].hooks[0].command')" = "my-edit-guard" ]
+  [ "$(settings_get 'this.hooks.PreToolUse[1].hooks[0].timeout')" -eq 5 ]
 }
 
 @test "hooks: a user's own SessionStart entry is replaced by ours on re-install" {
@@ -149,14 +182,13 @@ EOF
   # A named key after the ...this.hooks spread replaces that event's array
   # wholesale, so agent-rig owns SessionStart outright: the stale entry is
   # gone and both of ours are present.
-  local count cmd matcher
+  local count cmd
   count=$(settings_get 'len(this.hooks.SessionStart)')
-  [ "$count" -eq 3 ]
+  [ "$count" -eq 2 ]
   cmd=$(settings_get 'this.hooks.SessionStart[0].hooks[0].command')
   [[ "$cmd" != *"/old/ensure-sandbox.sh"* ]] || false
   # And the rest of the settings survived the replacement.
-  matcher=$(settings_get 'this.hooks.PreToolUse[0].matcher')
-  [ "$matcher" = "Bash" ]
+  [ "$(settings_get 'this.statusLine.type')" = "command" ]
 }
 
 @test "hooks: Rex's own SessionStart hook survives re-install, once" {
@@ -175,7 +207,7 @@ EOF
   [ "$status" -eq 0 ]
   local count rex_count
   count=$(settings_get 'len(this.hooks.SessionStart)')
-  [ "$count" -eq 4 ]
+  [ "$count" -eq 3 ]
   rex_count=$(settings_get 'len([unnest this.hooks.SessionStart | unnest this.hooks | where grep("rex __internal", command)])')
   [ "$rex_count" -eq 1 ]
 }
@@ -196,9 +228,8 @@ EOF
   cmd=$(settings_get 'this.hooks.SubagentStop[0].hooks[0].command')
   [ "$cmd" = "/my/custom-hook.sh" ]
   # And agent-rig's hooks are also installed alongside
-  local matcher
-  matcher=$(settings_get 'this.hooks.PreToolUse[0].matcher')
-  [ "$matcher" = "Bash" ]
+  cmd=$(settings_get 'this.hooks.Stop[0].hooks[0].command')
+  [[ "$cmd" == "rex-status done"* ]]
 }
 
 @test "fresh install: status hooks report to Rex only, no tab-status" {
@@ -227,7 +258,7 @@ EOF
   run_installer
   [ "$status" -eq 0 ]
   local cmd
-  cmd=$(settings_get 'this.hooks.SessionStart[2].hooks[0].command')
+  cmd=$(settings_get 'this.hooks.SessionStart[1].hooks[0].command')
   [[ "$cmd" == "rex-pane-name --claude"* ]] || false
   cmd=$(settings_get 'this.hooks.UserPromptSubmit[1].hooks[0].command')
   [[ "$cmd" == "rex-pane-name --claude"* ]]
@@ -381,14 +412,14 @@ EOF
 
 @test "skills: stale bare-file symlinks are cleaned up" {
   mkdir -p "$CLAUDE_DIR/skills"
-  # Simulate a stale goal-compose.md symlink from before restructuring
-  ln -s "/some/old/path/goal-compose.md" "$CLAUDE_DIR/skills/goal-compose.md"
+  # Simulate a stale dialogue.md symlink from before restructuring
+  ln -s "/some/old/path/dialogue.md" "$CLAUDE_DIR/skills/dialogue.md"
   run_installer
   [ "$status" -eq 0 ]
   # Stale .md symlink should be gone
-  [ ! -e "$CLAUDE_DIR/skills/goal-compose.md" ]
+  [ ! -e "$CLAUDE_DIR/skills/dialogue.md" ]
   # Directory symlink should exist instead
-  [ -L "$CLAUDE_DIR/skills/goal-compose" ]
+  [ -L "$CLAUDE_DIR/skills/dialogue" ]
 }
 
 @test "skills: dangling symlink for a deleted skill is pruned" {
@@ -417,6 +448,79 @@ EOF
 
 # ── Symlinks: agents ──────────────────────────────────────────────────────────
 
+# One agent whose tools cover every name the pi and OpenCode installs translate.
+use_fixture_agent() {
+  export AGENT_RIG_AGENTS_DIR="$TEST_DIR/agents-src"
+  mkdir -p "$AGENT_RIG_AGENTS_DIR"
+  cat > "$AGENT_RIG_AGENTS_DIR/all-tools.md" <<'EOF'
+---
+name: all-tools
+description: "fixture"
+tools: Read, Edit, Glob, Bash, WebFetch
+---
+
+# Fixture
+EOF
+}
+
+# A copy of a retired agent as an earlier install generated it.
+write_retired_agent() {
+  mkdir -p "$1"
+  cat > "$1/test-expert.md" <<'EOF'
+---
+name: test-expert
+description: "Testing specialist for designing tests, debugging failures, and ensuring coverage. Use PROACTIVELY when implementing features to design tests, and when tests fail to diagnose issues."
+tools: read, grep, find, bash
+---
+
+# Test Expert
+EOF
+}
+
+@test "agents: a dangling link for a deleted agent is pruned, others are left alone" {
+  mkdir -p "$CLAUDE_DIR/agents"
+  ln -s "$BATS_TEST_DIRNAME/agents/deleted-agent.md" "$CLAUDE_DIR/agents/deleted-agent.md"
+  ln -s "$TEST_DIR/old/claude-rig/agents/older-agent.md" "$CLAUDE_DIR/agents/older-agent.md"
+  ln -s "/some/other/place/theirs.md" "$CLAUDE_DIR/agents/theirs.md"
+  run_installer
+  [ "$status" -eq 0 ]
+  [ ! -L "$CLAUDE_DIR/agents/deleted-agent.md" ]
+  [ ! -L "$CLAUDE_DIR/agents/older-agent.md" ]
+  [ -L "$CLAUDE_DIR/agents/theirs.md" ]
+}
+
+@test "pi and opencode agents: copies of retired agents are removed" {
+  write_retired_agent "$PI_CODING_AGENT_DIR/agents"
+  write_retired_agent "$OPENCODE_CONFIG_DIR/agents"
+  run_installer
+  [ "$status" -eq 0 ]
+  [ ! -e "$PI_CODING_AGENT_DIR/agents/test-expert.md" ]
+  [ ! -e "$OPENCODE_CONFIG_DIR/agents/test-expert.md" ]
+  [ -f "$PI_CODING_AGENT_DIR/agents/bash-reviewer.md" ]
+}
+
+@test "pi and opencode agents: a user's own agent with a retired name is kept" {
+  mkdir -p "$PI_CODING_AGENT_DIR/agents" "$OPENCODE_CONFIG_DIR/agents"
+  printf 'my agent\n' | tee "$PI_CODING_AGENT_DIR/agents/test-expert.md" > "$OPENCODE_CONFIG_DIR/agents/test-expert.md"
+  run_installer
+  [ "$status" -eq 0 ]
+  [ "$(< "$PI_CODING_AGENT_DIR/agents/test-expert.md")" = 'my agent' ]
+  [ "$(< "$OPENCODE_CONFIG_DIR/agents/test-expert.md")" = 'my agent' ]
+}
+
+@test "pi and opencode agents: every tool name is translated" {
+  use_fixture_agent
+  mkdir -p "$PI_CODING_AGENT_DIR" "$OPENCODE_CONFIG_DIR"
+  run_installer
+  [ "$status" -eq 0 ]
+  grep -qx 'tools: read, edit, find, bash, bash' "$PI_CODING_AGENT_DIR/agents/all-tools.md"
+  local tool
+  for tool in read glob bash edit webfetch; do
+    grep -qx "  $tool: allow" "$OPENCODE_CONFIG_DIR/agents/all-tools.md"
+  done
+  grep -qx '  task: deny' "$OPENCODE_CONFIG_DIR/agents/all-tools.md"
+}
+
 @test "agents: .md files link to repo source" {
   run_installer
   [ "$status" -eq 0 ]
@@ -444,9 +548,6 @@ EOF
          <(awk 'NR > 1 && /^---$/ { body=1; next } body' "$dest")
   done
   grep -qx 'tools: read, grep, find' "$PI_CODING_AGENT_DIR/agents/bash-reviewer.md"
-  grep -qx 'tools: read, edit, grep' "$PI_CODING_AGENT_DIR/agents/design-reviewer.md"
-  grep -qx 'tools: read, grep, find, bash' "$PI_CODING_AGENT_DIR/agents/architecture-reviewer.md"
-  grep -qx 'tools: read, grep, bash' "$PI_CODING_AGENT_DIR/agents/superdb-expert.md"
 }
 
 @test "pi agents: re-install refreshes definitions and preserves unrelated agents" {
@@ -507,9 +608,6 @@ EOF
   grep -qx '  webfetch: deny' "$OPENCODE_CONFIG_DIR/agents/bash-reviewer.md"
   grep -qx '  task: deny'     "$OPENCODE_CONFIG_DIR/agents/bash-reviewer.md"
 
-  grep -qx '  webfetch: allow' "$OPENCODE_CONFIG_DIR/agents/architecture-reviewer.md"
-  grep -qx '  bash: allow'     "$OPENCODE_CONFIG_DIR/agents/superdb-expert.md"
-  grep -qx '  edit: allow'     "$OPENCODE_CONFIG_DIR/agents/design-reviewer.md"
 }
 
 @test "opencode agents: re-install refreshes definitions and preserves unrelated agents" {
@@ -547,12 +645,22 @@ EOF
   [ "$count" -gt 0 ]
 }
 
+@test "rules: a dangling link for a deleted rule is pruned, others are left alone" {
+  mkdir -p "$CLAUDE_DIR/rules"
+  ln -s "$BATS_TEST_DIRNAME/rules/deleted-rule.md" "$CLAUDE_DIR/rules/deleted-rule.md"
+  ln -s "/some/other/place/theirs.md" "$CLAUDE_DIR/rules/theirs.md"
+  run_installer
+  [ "$status" -eq 0 ]
+  [ ! -L "$CLAUDE_DIR/rules/deleted-rule.md" ]
+  [ -L "$CLAUDE_DIR/rules/theirs.md" ]
+}
+
 # ── Symlinks: pi skills ─────────────────────────────────────────────────────
 #
 # pi discovers any directory containing a SKILL.md under its agent dir's skills/
 # (docs/skills.md), so the skills in this repo can serve both harnesses from one
 # source. Allowlisted, not globbed: most skills here instruct Claude-only tools
-# (goal-compose's /goal, the lemma-* skills' lemmalog_* MCP tools) and would
+# (rexr's Claude sessions, issue-upkeep's Agent) and would
 # be dead weight or actively misleading inside pi.
 
 @test "pi: allowlisted skills link to repo source, Claude-only skills stay out" {
@@ -565,7 +673,7 @@ EOF
     [ "$(readlink "$PI_CODING_AGENT_DIR/skills/$skill")" = "$BATS_TEST_DIRNAME/skills/$skill" ]
     [ -f "$PI_CODING_AGENT_DIR/skills/$skill/SKILL.md" ]
   done
-  [ ! -e "$PI_CODING_AGENT_DIR/skills/goal-compose" ]
+  [ ! -e "$PI_CODING_AGENT_DIR/skills/issue-upkeep" ]
   [ ! -e "$PI_CODING_AGENT_DIR/skills/lemma-drain" ]
 }
 

@@ -103,7 +103,7 @@ build() {
 # what produced the project-scoped entry this repo shipped with — lemmalog
 # reachable only inside agent-rig, while hooks/lemma-commit.sh queues commits
 # from every repo. That left rows for other repos permanently undrainable.
-# skills/lemma-drain/SKILL.md is explicit that this is one global store with the
+# experiments/lemmalog/skills/lemma-drain/SKILL.md is explicit that this is one global store with the
 # repo as a fact dimension, so the registration should match.
 #
 # Remove-then-add because `mcp add` rejects a name that already exists, and this

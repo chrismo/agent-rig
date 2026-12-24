@@ -75,7 +75,6 @@ main() {
   # which such a filter would miss entirely. Cheap to spawn; correct to filter.
   #
   # Pipe, never a <<< here-string — bash 3.2 (the macOS default) mangles those.
-  # See hooks/use-dedicated-tools.sh:37.
   local command_str
   command_str=$(echo "$input" | super -f line -c 'this.tool_input.command' - 2>/dev/null) || exit 0
   [[ "$command_str" == *"git commit"* ]] || exit 0
