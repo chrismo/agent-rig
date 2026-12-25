@@ -69,6 +69,7 @@ preset) or `mine` (this repo's `config.json`).
 | `Ctrl+Shift+M`    | maximize split             | mine |
 | `Ctrl+Alt+L`      | format buffer              | mine |
 | `Alt+1`           | toggle file explorer       | mine |
+| `Alt+9`           | **toggle git changes dock** | mine |
 | `Ctrl+Alt+←` `→`  | prev / next buffer         | mine |
 | `Ctrl+-`          | toggle fold                | mine |
 | `Ctrl+Shift+Alt+W`| **rewrap paragraph**       | mine |
@@ -90,7 +91,7 @@ Palette-only, built into fresh (no key yet):
   `Shift+F3`, so those keys do nothing on a machine without it.
 - **Git Changes: Toggle Dock** — the git-changes plugin, in the same repo. A
   pane on the right listing only the changed files, grouped as conflicts /
-  staged / unstaged / untracked. Palette-only so far.
+  staged / unstaged / untracked. On `Alt+9`.
 - **Rewrap Paragraph** — the reflow plugin, in the same repo. Hard-wraps the
   paragraph under the cursor. Nothing in the registry replaces it.
   Bound to `Ctrl+Shift+Alt+W`; also in the palette.

@@ -99,6 +99,13 @@
       "when": "normal"
     },
     {
+      "comment": "ActivateChangesToolWindow (alt 9) - toggles the git-changes plugin's dock",
+      "key": "9",
+      "modifiers": ["alt"],
+      "action": "git_changes_toggle",
+      "when": "normal"
+    },
+    {
       "comment": "ActivateTerminalToolWindow (alt t)",
       "key": "t",
       "modifiers": ["alt"],
