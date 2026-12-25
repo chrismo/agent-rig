@@ -2,40 +2,40 @@
 
 Most of what agent-rig does depends on how Claude Code actually behaves: where
 it records running sessions, how peer addressing resolves, what a roster row is
-made of. Those questions were being answered by observation — probe a socket,
-run `lsof`, compare two sessions, infer a rule. That's slow, and it leaves you
-holding a theory.
+made of. `bin/claude-src` searches the text inside the shipped binary.
 
-The answers are in the shipped binary. `bin/claude-src` reads them.
+**It used to answer "how does this work?" and now mostly answers "does this
+string exist?"** Up to about 2.1.306 the binary carried its whole JS bundle as
+plain text. 2.1.358 has the string literals but almost none of the code around
+them: about 14MB of 8-bit text instead of 32MB, and two `=>{` in all of it. The
+likely reason is that the code now ships only as bytecode; that's inferred, not
+confirmed. How a mechanism works now has to be tested by watching what it does.
 
 ```bash
-claude-src 'cc-socks'                # grep the bundle, 2 lines of context
+claude-src 'cc-socks'                # search the text, 2 lines of context
 claude-src '[uds-messaging]' 4 2000  # 4 lines of context, 2000 columns wide
 claude-src --path                    # where the extracted bundle lives
 claude-src --which                   # which binary is being read
 ```
 
-First run takes ~11s and caches; subsequent searches are ~0.3s. The cache is
-keyed to the binary's filename, which is its version, so an upgrade re-extracts
-on its own.
+The first run on a build takes a few seconds and caches. The cache is keyed to the
+binary's filename, which is its version, and is rebuilt when the binary or
+`claude-src` is newer than it.
 
-## Why it works
+## What it reads
 
-`claude` is a bun-compiled Mach-O of ~265MB. It contains a bytecode region — you
-can see string constants in it but not structure — and, separately, the **JS
-bundle as plain text**. No unpacking, no decompression, no section names.
+Two kinds of text, with no unpacking and no section names, so it keeps working
+across version bumps:
 
-`claude-src` scans the file in 64KiB blocks and keeps the ones that are >90%
-printable ASCII. That's ~32MB of minified-but-readable source out of the 265MB.
-Because it's a content heuristic rather than an offset or a section lookup, it
-keeps working across version bumps.
-
-Extraction also splits on `;`. The bundle is otherwise one enormous line, which
-makes `grep` quadratic and its output unreadable.
+- **8-bit text**: 64KiB blocks that are >90% printable ASCII, split on `;` because
+  the text is otherwise a few enormous lines.
+- **UTF-16 strings**: one em dash or curly quote in a string and the whole string
+  is stored as UTF-16, which includes most of the long tool prompts. These come
+  after the 8-bit text, broken wherever a non-ASCII character was.
 
 ## How to search it
 
-The source is minified: identifiers are mangled, and they get *re-mangled every
+Identifiers are mangled, and they get *re-mangled every
 build* — `tfa` is the session-registry reader in 2.1.224 and will be something
 else in 2.1.230. Never search for a mangled name you wrote down last week.
 
@@ -46,13 +46,13 @@ Search for what a minifier cannot rename:
 | Log prefixes | `[uds-messaging]`, `[bridge:peers]`, `[agentObserver]` |
 | Env var names | `CLAUDE_CODE_MESSAGING_SOCKET`, `XDG_RUNTIME_DIR` |
 | JSON field names | `messagingSocketPath`, `statusUpdatedAt`, `sendMessagePins` |
-| Tool prompts | `Send the bare name`, `no "busy" state` |
-| Error text | `Socket path too long`, `Refusing non-local socket path` |
-| Path fragments | `cc-socks`, `"sessions")` |
+| Tool prompts | `Send the bare name`, `reply to an incoming message` |
+| Error text | `Socket path too long`, `did not authenticate` |
+| Path fragments | `cc-socks` |
 
-Find one of those, then follow the mangled names around it — read the function it
-sits in, then grep for that function's name to find its callers. Two or three
-hops usually gets you the whole mechanism.
+Neighbouring strings are often from the same module, which is a hint and not
+evidence. A miss is weak evidence too: the string may span a non-ASCII character,
+or have been built from pieces.
 
 Tool prompts are worth calling out separately: the instructions Claude itself
 receives for `SendMessage`, `ListAgents`, and the rest are in there verbatim.

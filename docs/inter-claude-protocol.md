@@ -9,6 +9,9 @@ including all four behavioural checks in
 method and its caveats — most importantly that identifiers are re-mangled every
 build, so every citation below is a **string literal**, not a function name.
 
+The code quoted here can't be re-read on a current build: by 2.1.358 the binary no
+longer carries it as text. Treat it as history, and the dated checks as evidence.
+
 Two claims here are verified empirically, not just read. They're marked
 **VERIFIED**. Everything else is read from source; where a claim is neither
 verified nor directly read, it says so.
@@ -245,8 +248,30 @@ routing: a raw write that omits the wrapper leaves the receiver nothing to copy.
 Write the address into the message and a reply comes back. Routing was never the
 problem.
 
-The security boundary is filesystem permission on `/tmp/cc-socks` (mode `0700`,
-owner only), not anything in the message.
+### Auth: present, optional here
+
+Up to 2.1.296 the only boundary recorded here was filesystem permission on
+`/tmp/cc-socks` (mode `0700`, owner only). By 2.1.358 there is a second one. The
+binary's own injection recipe sends an auth line first:
+
+```
+{"type":"auth","token":"$CLAUDE_CODE_MESSAGING_TOKEN"}
+{"type":"user","message":{"role":"user","content":"hello"}}
+```
+
+Sessions also have a `~/.claude/sessions/<pid>.<hex>.key` file (mode `0600`). By
+its log text, the build publishes an inbox auth key for other sessions to
+authenticate with. That these files are that key is inferred from the name and
+timing; their format hasn't been read.
+
+**VERIFIED on 2.1.358, macOS (2026-12-24):** a send with no auth line is still
+delivered. The binary has both `accepted: auth is optional on this platform` and
+`Dropped … from a connection that did not authenticate`, so that is a per-platform
+choice, and a later release could change it.
+
+`claude-send` deliberately sends no auth: the key files are undocumented, and
+nothing here needs them yet. The [manual check](internals-contract.md) for
+unauthenticated sends is what will say when that changes.
 
 The harness's own framing — the "this came from another Claude session" preamble
 and the permission-laundering warning — is attached on ingest regardless of how
@@ -465,6 +490,19 @@ Row 1 settles the 2.1.251 row-2 confound: with no pin held, a unique prefix does
 were confirmed from the receiving end: both tokens appear in agent-rig-e0's
 transcript as cross-session messages, and it described each back correctly.
 Rows 1 and 4 appear in no receiver's transcript.
+
+**RE-VERIFIED unchanged on 2.1.358** (2026-12-24), against two throwaway registry
+entries, so no session was interrupted:
+
+| # | `to` | result |
+|---|---|---|
+| 1 | `rig-contract-probe` — prefix, two live rows | rejected sender-side, error named both refs |
+| 2 | `rig-contract-probe-a` — bare, unique | **delivered** |
+| 3 | `rig-contract-probe-b [328960]` — ref | delivered |
+
+Rows 2 and 3 were confirmed by what each listener received. `SendMessage` itself
+reported `unconfirmed` for both, probably because the fake peers acknowledge nothing.
+A unique prefix with no pin was not re-tested.
 
 ## 4. Where roster metadata comes from — partial
 

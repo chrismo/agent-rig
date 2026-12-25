@@ -72,6 +72,21 @@ fake_binary() {
   [[ -z "$output" ]]
 }
 
+@test "extract_bundle keeps UTF-16 strings, which sit in otherwise binary blocks" {
+  # A string holding one non-Latin-1 character is stored as UTF-16 throughout.
+  {
+    junk_block
+    printf 'reply to an incoming message \xe2\x80\x94 copy its address' | iconv -f UTF-8 -t UTF-16LE
+    junk_block
+  } > "$TEST_DIR/2.1.358"
+
+  run extract_bundle "$TEST_DIR/2.1.358"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"reply to an incoming message"* ]] || false
+  [[ "$output" == *"copy its address"* ]] || false
+  [[ "$output" != *$'\001'* ]]
+}
+
 # ── cache ─────────────────────────────────────────────────────────────────────
 
 @test "cache is keyed to the binary's version filename" {
@@ -114,6 +129,18 @@ fake_binary() {
   run cat "$CLAUDE_SRC_CACHE_DIR/2.1.224.lines"
   [[ "$output" == *"REBUILT"* ]] || false
   [[ "$output" != *"XDG_RUNTIME_DIR"* ]]
+}
+
+@test "ensure_extracted re-extracts when claude-src is newer than the cache" {
+  fake_binary "$TEST_DIR/2.1.224"
+  touch -t 202001010000 "$TEST_DIR/2.1.224"
+  mkdir -p "$CLAUDE_SRC_CACHE_DIR"
+  echo "from an older extractor" > "$CLAUDE_SRC_CACHE_DIR/2.1.224.lines"
+  touch -t 202001020000 "$CLAUDE_SRC_CACHE_DIR/2.1.224.lines"
+
+  ensure_extracted "$TEST_DIR/2.1.224" > /dev/null
+  run cat "$CLAUDE_SRC_CACHE_DIR/2.1.224.lines"
+  [[ "$output" == *"XDG_RUNTIME_DIR"* ]]
 }
 
 # ── resolve_claude_binary ─────────────────────────────────────────────────────

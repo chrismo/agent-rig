@@ -86,10 +86,56 @@ assert_anchor() {
   assert_anchor 'Inject messages'
 }
 
-@test "A5: refs are still a truncated sha256" {
-  # docs/inter-claude-protocol.md 1: sha256("session:"+sock), cut to 12, then
-  # to 6 by the roster. If this changes, every computed ref is wrong.
-  assert_anchor 'digest("hex").slice(0,12)'
+@test "A5: refs are still sha256(\"session:\" + socket path), truncated" {
+  # ListAgents is the only place a real ref appears, so read one back: each
+  # result names its own session's ref, and the transcript keeps the result.
+  [ -d "$SESSIONS_DIR" ] || skip "no registry at $SESSIONS_DIR"
+
+  run python3 - "$SESSIONS_DIR" "$PROJECTS_DIR" "$(basename -- "$("$SRC" --which)")" <<'PY'
+import datetime, glob, hashlib, json, os, re, sys
+sessions, projects, version = sys.argv[1:]
+checked = bad = 0
+for path in glob.glob(f"{sessions}/[0-9]*.json"):
+    try:
+        reg = json.load(open(path))
+        os.kill(reg["pid"], 0)
+        sock, sid, started = reg["messagingSocketPath"], reg["sessionId"], reg["startedAt"]
+    except (OSError, ValueError, KeyError):
+        continue
+    if reg.get("version") != version:
+        continue
+    want = hashlib.sha256(f"session:{sock}".encode()).hexdigest()
+    for transcript in glob.glob(f"{projects}/*/{sid}.jsonl"):
+        calls = set()
+        for line in open(transcript, errors="replace"):
+            if "ListAgents" not in line and "This session is" not in line:
+                continue
+            try:
+                rec = json.loads(line)
+            except ValueError:
+                continue
+            if rec.get("type") not in ("user", "assistant"):
+                continue
+            content = (rec.get("message") or {}).get("content")
+            for part in content if isinstance(content, list) else []:
+                if part.get("type") == "tool_use" and part.get("name") == "ListAgents":
+                    calls.add(part["id"])
+                elif part.get("type") == "tool_result" and part.get("tool_use_id") in calls:
+                    # A resumed session has a new socket, so older refs don't count.
+                    at = datetime.datetime.fromisoformat(rec["timestamp"].replace("Z", "+00:00"))
+                    if at.timestamp() * 1000 < started:
+                        continue
+                    m = re.search(r"This session is .*? \[([0-9a-f]{6,12})\]", json.dumps(part["content"]))
+                    if m:
+                        checked += 1
+                        if not want.startswith(m[1]):
+                            bad += 1
+                            print(f"{sock}: ListAgents said {m[1]}, computed {want[:12]}")
+print(f"checked {checked}")
+sys.exit(1 if bad else 0 if checked else 3)
+PY
+  [ "$status" -ne 3 ] || skip "no live session on this build has called ListAgents"
+  [ "$status" -eq 0 ] || { echo "$output" >&2; return 1; }
 }
 
 # Anchor only. This asserts the pin mechanism exists — NOT that bare names are

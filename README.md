@@ -22,7 +22,7 @@ User-level rules (`.md` files) symlinked into `~/.claude/rules/`. Loaded at the 
 
 CLI tools symlinked into `~/.local/bin/`:
 
-- **claude-src** — search Claude Code's own source, extracted from the installed binary. `claude-src '[uds-messaging]'`. See [docs/reading-the-claude-binary.md](docs/reading-the-claude-binary.md).
+- **claude-src** — search the text inside the installed Claude Code binary: prompts, log lines, setting names. `claude-src '[uds-messaging]'`. See [docs/reading-the-claude-binary.md](docs/reading-the-claude-binary.md).
 - **wt-new** — `wt-new <branch>` creates a git worktree beside the current one and runs the repo's setup hook. Prints the new path on stdout. See [docs/worktree-setup-hook.md](docs/worktree-setup-hook.md).
 - **wt** — fuzzy-select a worktree of the current repo and print its path.
 - **pi-sync** — install the [pi](https://github.com/earendil-works/pi) packages listed in `pi/packages.txt` on this machine. `pi-sync --check` reports drift without touching the network.
@@ -187,7 +187,7 @@ reason the pi install is gated.
 
 ### `docs/`
 
-- **`reading-the-claude-binary.md`** — how `claude-src` gets Claude Code's source out of the shipped binary, and what it has settled so far
+- **`reading-the-claude-binary.md`** — what `claude-src` can and can't tell you from the shipped binary, and what it has settled so far
 
 ## Install
 

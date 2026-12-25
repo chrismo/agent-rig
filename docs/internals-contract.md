@@ -35,8 +35,8 @@ this repo.
 
 ### A — peer messaging (source anchors)
 
-Checked by grepping the installed bundle with `bin/claude-src`. Anchors are
-string literals, never identifiers: identifiers are re-mangled every build, so
+Checked by grepping the installed binary's text with `bin/claude-src`, except A5,
+which needs a real ref (see its row). Anchors are string literals, never identifiers: identifiers are re-mangled every build, so
 asserting on one would fail for a rename that broke nothing.
 
 | ID | Assumption | Relied on by | If it fails |
@@ -45,7 +45,7 @@ asserting on one would fail for a rename that broke nothing.
 | A2 | Sessions advertise a socket via `messagingSocketPath` | reachability marking¹ | Reachability can no longer be read from the registry. Find the new field. |
 | A3 | A session learns its own address from `CLAUDE_CODE_MESSAGING_SOCKET` | self-identification | Self-exclusion from rosters may break; find the new source. |
 | A4 | Wire format is newline-delimited JSON (the logged `Inject messages` recipe) | any hand-written socket write | Direct socket injection is unsafe. Stop writing to sockets until re-derived. |
-| A5 | Refs are `sha256(...)` cut to 12 (`digest("hex").slice(0,12)`) | offline ref computation | Every computed ref is wrong. Re-derive before using refs anywhere. |
+| A5 | Refs are `sha256("session:" + socket path)`, truncated. Checked against the ref `ListAgents` gave a live session, read back from its transcript; skips if none has called it on this build | offline ref computation (`claude-send`) | Every computed ref is wrong. Re-derive before using refs anywhere. |
 | A6 | The `sendMessagePins` mechanism still exists | `consult` guidance on addressing | Pins are gone; name resolution works some other way entirely. Re-check the skill's addressing section. |
 | A7 | Sockets live under `cc-socks` | protocol doc, any socket path building | Socket discovery paths are wrong. |
 
@@ -152,8 +152,8 @@ the send for real:
 - **Delivery** — a full round trip (write to a socket, confirm the bytes land)
   runs against a real listener in the suite.
 
-**The one genuinely manual check is Claude's tool layer**, because bash cannot
-call `SendMessage`:
+**The manual checks are the ones that need Claude in the loop**, because bash
+cannot call `SendMessage` and cannot see whether a message was accepted:
 
 - **The addressing rule.** Send to a peer by bare name with no prior pin: a name
   matching exactly one live row should land. Send to a prefix matching two or
@@ -167,10 +167,24 @@ call `SendMessage`:
   contract probe and that no reply is needed.
 
   A `success` tool result proves only that the socket accepted the bytes. If the
-  delivery half is what you are checking, confirm from the receiving end.
+  delivery half is what you are checking, confirm from the receiving end. A fake
+  peer that never acknowledges gets the bytes and still reports `unconfirmed`.
 
-That distinction matters: `claude-send` proves the *transport and registry*
-still work. It cannot prove that Claude's own resolver, pins and message
+- **Unauthenticated sends.** `claude-send` sends no auth line, and a receiver that
+  drops the message looks the same as one that took it: `--send` exits 0 either
+  way (tested 2026-12-25 against a listener that hangs up). From a session, run
+  this in the background with that session's own ref, then answer it:
+
+  ```bash
+  env -u CLAUDE_CODE_MESSAGING_SOCKET claude-send --ask REF "contract probe, reply pong"
+  ```
+
+  It should print the reply. If the question never arrives, this platform now
+  requires auth; see [the protocol doc](inter-claude-protocol.md). This also
+  covers E4 for real, and costs no peer a turn.
+
+That distinction matters: `claude-send`'s suite proves the *transport and
+registry* still work. It cannot prove that Claude's own resolver, pins and message
 envelope are unchanged, because it deliberately bypasses all three.
 
 Recorded in [inter-claude-protocol.md](inter-claude-protocol.md) with the exact
@@ -178,15 +192,15 @@ commands and their last observed output.
 
 ## When something goes red
 
-1. **Don't rewrite the consumer first.** Find out what the mechanism became —
-   `bin/claude-src` with a string literal from the same area is usually two or
-   three hops from the answer. See [reading-the-claude-binary.md](reading-the-claude-binary.md).
+1. **Don't rewrite the consumer first.** Find out what the mechanism became.
+   `bin/claude-src` shows which strings survive nearby; how it behaves now has to
+   be tested. See [reading-the-claude-binary.md](reading-the-claude-binary.md).
 2. **Update the doc that owns the claim**, not just the test. Each row above
    names one.
 3. **Then** fix the consumer, and only then bump `docs/verified-against`.
 
 Bumping the stamp is the last step, and it asserts something specific: that
-every A–C assertion passed *and* the four behavioural checks were run. Bumping
+every assertion but D1 passed *and* the manual checks above were run. Bumping
 it to silence the hook without doing the second half is how this whole thing
 quietly stops being true.
 

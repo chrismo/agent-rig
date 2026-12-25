@@ -7,29 +7,14 @@
 #   claude-src --path                        print the extracted bundle, extracting if needed
 #   claude-src --which                       print the binary being read
 #
-# Why this exists: agent-rig keeps needing to know how Claude Code actually
-# behaves — where it writes its session registry, how peer addressing resolves,
-# what a roster row is made of. Probing sockets and diffing observed behaviour
-# answers those slowly and leaves you with a theory. The answers are in the
-# shipped binary.
-#
-# `claude` is a bun-compiled Mach-O of ~265MB, but the JS bundle inside it is
-# embedded as plain text, not bytecode-only. Scanning the file in blocks and
-# keeping the ones that are overwhelmingly printable ASCII pulls out ~32MB of
-# minified-but-readable source in about 9 seconds. There are no offsets or
-# section names here, so this keeps working across version bumps.
-#
-# The bundle is one enormous line, which makes grep quadratic and unreadable, so
-# extraction also splits on `;`. Statements land on their own lines; function
-# bodies still run long, hence the width cap on output.
+# Text is all there is. Up to about 2.1.306 the JS bundle was embedded as plain
+# text; 2.1.358 has the string literals (prompts, log lines, env var names, JSON
+# fields) and almost none of the code around them. So this answers "does this
+# string exist?", not "how does it work?". Search for string literals, never
+# for mangled identifiers. See docs/reading-the-claude-binary.md.
 #
 # The cache is keyed to the binary's filename, which IS its version
 # (~/.local/share/claude/versions/2.1.224), so an upgrade re-extracts on its own.
-#
-# What you're reading is minified: identifiers are mangled (`tfa`, `vWt`), so
-# search for the things minifiers can't rename — string literals, log prefixes
-# (`[uds-messaging]`), env var names, JSON field names, tool prompts. Find one of
-# those, then follow the mangled names around it.
 #
 # Requires: perl.
 #
@@ -81,29 +66,39 @@ cache_path_for() {
 }
 
 # extract_bundle <binary>
-# Emits the readable JS to stdout, one statement per line.
+# Emits the readable text to stdout: 8-bit text split at semicolons, then the
+# UTF-16 strings, which is how any string with a character like an em dash is held.
 extract_bundle() {
   CLAUDE_SRC_BLOCK_BYTES="$CLAUDE_SRC_BLOCK_BYTES" perl -e '
     my $blk = $ENV{CLAUDE_SRC_BLOCK_BYTES} || 65536;
     open my $fh, "<:raw", $ARGV[0] or die "claude-src: $ARGV[0]: $!\n";
     while (read($fh, my $buf, $blk)) {
-      my $printable = () = $buf =~ /[\t\n\x20-\x7e]/g;
+      my $printable = $buf =~ tr/\t\n\x20-\x7e//;
       next if $printable < 0.9 * length($buf);
       $buf =~ s/[^\t\n\x20-\x7e]//g;
       $buf =~ s/;/\n/g;
       print $buf;
     }
+
+    seek $fh, 0, 0;
+    while (read($fh, my $buf, 8 << 20)) {
+      while ($buf =~ /((?:[\t\n\x20-\x7e]\x00){8,})/g) {
+        print "\n", $1 =~ tr/\x00//dr;
+      }
+    }
+    print "\n";
   ' "$1"
 }
 
 # ensure_extracted <binary>
-# Prints the cache path, extracting first if the cache is missing or stale.
+# Prints the cache path, extracting first if the cache is missing, or older than
+# the binary or this script.
 ensure_extracted() {
   local binary="$1"
   local cache
   cache=$(cache_path_for "$binary")
 
-  if [[ -f "$cache" && "$cache" -nt "$binary" ]]; then
+  if [[ -f "$cache" && "$cache" -nt "$binary" && "$cache" -nt "${BASH_SOURCE[0]}" ]]; then
     echo "$cache"
     return 0
   fi
@@ -149,8 +144,8 @@ usage() {
   echo "       claude-src --path     print the extracted bundle path"
   echo "       claude-src --which    print the binary being read"
   echo ""
-  echo "Search the Claude Code CLI's own (minified) source. Match on string"
-  echo "literals, log prefixes, env var names — identifiers are mangled."
+  echo "Search the text inside the Claude Code binary: string literals, log"
+  echo "prefixes, env var names, prompts. Recent builds hold little code."
   echo ""
   echo "Cache: $CLAUDE_SRC_CACHE_DIR"
 }
