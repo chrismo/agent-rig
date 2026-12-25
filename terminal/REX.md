@@ -392,6 +392,21 @@ To check the size a new pane gets, open a throwaway pane and read its cell size
 at 2× the point size (16 pt → 32, 18 pt → 36).
 Related font requests and bugs are listed in [Feedback threads](#feedback-threads).
 
+## Option as Alt
+
+Ctrl+Shift+Alt+W (fresh's rewrap paragraph) did nothing in Rex until Option was
+set to send Alt (2026-12-25). It's an app setting, not `init.lua`, so run this
+once per machine; it persists:
+
+```bash
+rex do client.setting.terminal.keyboard.option value=sends_alt
+```
+
+In the app: Settings → Terminal → Keyboard → Option key. The default is
+`automatic`. Presumably that goes by keyboard layout, as Ghostty's does, and
+Dvorak doesn't qualify (inferred, not in the docs). Ghostty needs no such step:
+its config here sets `macos-option-as-alt = true`.
+
 ## Custom blocks
 
 Panes that aren't terminals, written in Lua. New in server 1.1.0-preview.1 and
