@@ -148,7 +148,7 @@ rest is read, not run.
 | auto-size panes           | **no** | confirmed | Manual resize only — see below                |
 | close a file              | yes    | **works** | `Alt+W` — a base default, just undiscoverable |
 | command palette           | yes    | **works** | Existed but **unbound**; now `Ctrl+Shift+P`   |
-| reload config w/o restart | ?      | untested  | Settings UI applies live; disk edits unknown  |
+| reload config w/o restart | **no** | confirmed | Disk edits need a daemon restart; Settings UI applies live |
 | explorer follows editor   | done   | confirmed | `file_explorer.follow_active_buffer` — now on |
 
 **Git: I was wrong to doubt it.** An earlier version of this note marked the git
@@ -330,7 +330,17 @@ be inherent to the plugin API — a reasonable upstream question (seen on 0.4.7)
 
 **Simplest: quit fresh and relaunch.** `init.ts` is loaded as a plugin at
 startup, and `config.json` keybindings are read at startup too, so one restart
-picks up both. Nothing to type.
+picks up both.
+
+**Bare `fresh` attaches to a daemon, and closing the window leaves it running**
+with the config it started with, so a new window still has the old keys. Save,
+then restart the daemon (this closes every window attached to it):
+
+```
+fresh --cmd daemon kill orchestrator
+```
+
+`fresh FILE` runs without the daemon.
 
 To iterate *without* restarting, use the palette — these are real commands:
 
@@ -914,10 +924,10 @@ plugin belongs in the plugins repo.
       instead of toggling regex / ignored-files. Confirms three of the four
       shadowing collisions for [#2941](https://github.com/sinelaw/fresh/issues/2941),
       which currently marks them inferred.
-- [ ] **Does `config.json` hot-reload from disk?** Never cleanly tested — the
-      one attempt was confounded. Probe: bind a free chord (`Ctrl+Shift+Y` is
-      free everywhere) to `toggle_line_numbers` while fresh runs, then press it
-      without restarting.
+- [x] **Does `config.json` hot-reload from disk?** No (0.5.13, 2026-12-25).
+      `Alt+9` was added while the daemon ran; it stayed dead there, even in a
+      new window. No palette command reloads it. See
+      [Loading it](#loading-it-restart-or-the-palette).
 - [ ] **Verify `F7` parses.** `ShowUsages` uses `ctrl+alt+F7`, but `F7` and
       `F11` appear in *no* preset while every other F-key does. A bad key name
       fails silently. Fallback: `lsp_references` is also on `Shift+F12`.
