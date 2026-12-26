@@ -84,7 +84,7 @@ settings_absent() {
   local paths
   paths=$(settings_get 'join(this.sandbox.filesystem.allowWrite, ",")')
   [[ "$paths" == *"~/.claude/logs"* ]] || false
-  [[ "$paths" == *"~/.claude/contexts"* ]]
+  [[ "$allows$paths" != *".claude/contexts"* ]] || false
 
   ! grep -q 'CLAUDE_AUTOCOMPACT_PCT_OVERRIDE' "$CLAUDE_DIR/settings.json" || false
 
@@ -1262,6 +1262,21 @@ EOF
   paths=$(settings_get 'join(this.sandbox.filesystem.allowWrite, ",")')
   [[ "$paths" == *"~/.custom/path"* ]] || false
   [[ "$paths" == *"~/.claude/logs"* ]]
+}
+
+@test "mta: access to its contexts dir is removed, other rules kept" {
+  cat > "$CLAUDE_DIR/settings.json" <<'EOF'
+{
+  "permissions": {"allow": ["Read(~/.claude/contexts/*)", "Bash(my-own:*)"]},
+  "sandbox": {"filesystem": {"allowWrite": ["~/.claude/contexts", "~/.custom/path"]}}
+}
+EOF
+  run_installer
+  [ "$status" -eq 0 ]
+  ! grep -q 'claude/contexts' "$CLAUDE_DIR/settings.json" || false
+  grep -qF 'Bash(my-own:*)' "$CLAUDE_DIR/settings.json"
+  grep -qF '~/.custom/path' "$CLAUDE_DIR/settings.json"
+  grep -qF '~/.claude/logs' "$CLAUDE_DIR/settings.json"
 }
 
 @test "sandbox: allowWrite not duplicated on re-run" {

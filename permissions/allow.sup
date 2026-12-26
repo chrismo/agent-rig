@@ -10,7 +10,6 @@
 "Bash(mail:*)"
 "Bash(rg:*)"
 "Edit(.claude/tmp/*)"
-"Read(~/.claude/contexts/*)"
 "Read(~/.claude/logs/*)"
 "Read(~/.claude/settings.json)"
 "mcp__superdb__super_complete"

@@ -269,6 +269,7 @@ fi
 
 
 # Merge sandbox/allow-write.sup into settings.json (idempotent via sort | uniq)
+# Delete the ~/.claude/contexts (mta) filter once every machine has re-run.
 if [[ -f "$SANDBOX_ALLOW_WRITE" ]]; then
   if grep -q '"sandbox"' "$SETTINGS_FILE"; then
     new_settings=$(
@@ -280,6 +281,7 @@ if [[ -f "$SANDBOX_ALLOW_WRITE" ]]; then
             ...this.sandbox.filesystem,
             allowWrite: (
               unnest [...coalesce(this.sandbox.filesystem.allowWrite, []), ...(from "'"$SANDBOX_ALLOW_WRITE"'" | collect(this))]
+              | where this != "~/.claude/contexts"
               | sort this | uniq | collect(this)
             )
           }

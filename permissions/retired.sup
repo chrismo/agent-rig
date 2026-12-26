@@ -1,4 +1,5 @@
 "Bash(mta-engine:*)"
+"Read(~/.claude/contexts/*)"
 "Skill(mta:*)"
 "Skill(mta:chunk)"
 "Skill(mta:join)"
