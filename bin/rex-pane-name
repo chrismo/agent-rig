@@ -6,7 +6,7 @@
 # Tests: CLAUDE_SESSIONS_META_DIR overrides the registry, REX_PANE_NAME_FOREGROUND=1 stays attached.
 
 set -u
-export ASDF_SUPERDB_VERSION=0.4.0
+export ASDF_SUPERDB_VERSION=0.6.0
 
 [[ -n "${REX_BLOCK:-}" ]] || exit 0
 

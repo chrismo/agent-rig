@@ -35,7 +35,7 @@
 # one that says why it could not.
 
 set -uo pipefail
-export ASDF_SUPERDB_VERSION=0.3.0
+export ASDF_SUPERDB_VERSION=0.6.0
 
 # Test seams. Every one of these is a real default on a real machine; the suite
 # overrides them to keep off the network and out of the user's config.
@@ -136,9 +136,10 @@ warn_about_shadowing() {
 
   local shadowed
   shadowed=$(super -f line -c '
-    unnest flatten(this.projects)
-    | where key[1] == "mcpServers" and key[2] == "lemmalog"
-    | values key[0]
+    where has(this, "projects")
+    | unnest flatten(this.projects)
+    | where path[1] == "mcpServers" and path[2] == "lemmalog"
+    | values path[0]
   ' "$CLAUDE_JSON" 2>/dev/null | sort -u) || return 0
   [[ -n "$shadowed" ]] || return 0
 

@@ -64,7 +64,7 @@
 #
 
 set -euo pipefail
-export ASDF_SUPERDB_VERSION=0.3.0
+export ASDF_SUPERDB_VERSION=0.6.0
 shopt -s nullglob
 
 # Silence SIGPIPE write errors when output is piped to head/less/etc.
@@ -323,7 +323,7 @@ load_sid_name_map() {
   [[ -e "${files[0]:-}" ]] || return 0
   SID_NAME_MAP_TSV=$(
     super -i json -f line -c \
-      "where ['name'] in fields(this) and ['sessionId'] in fields(this) | values f'{sessionId}\t{name}'" \
+      "where has(this, 'name') and has(this, 'sessionId') | values f'{sessionId}\t{name}'" \
       "${files[@]}" 2>/dev/null
   ) || true
 }
@@ -365,11 +365,7 @@ sid_from_live_sessions() {
 # the name in `content` wrapped in <local-command-stdout>…</local-command-stdout>
 # tags. Filtering on type+subtype prevents false matches from tool results,
 # code reads, or assistant turns that contain the literal phrase
-# "Session renamed to:". The subtype test goes through fields(this) rather
-# than has(subtype): super resolves a bare field reference at compile time
-# against the input types it has inferred so far, and errors "no such field"
-# when no record it has read declares that name. Same reason the isMeta
-# filters in the render pipelines are written that way.
+# "Session renamed to:".
 SID_NAME_DISK_MAP_TSV=""
 SID_NAME_DISK_MAP_LOADED=0
 
@@ -380,7 +376,7 @@ load_sid_name_disk_map() {
   [[ -e "${files[0]:-}" ]] || return 0
   SID_NAME_DISK_MAP_TSV=$(
     super -i json -f line -c "
-      where type == 'system' and ['subtype'] in fields(this) and subtype == 'local_command'
+      where type == 'system' and has(this, 'subtype') and subtype == 'local_command'
         and grep('Session renamed to:', this)
       | put _name := regexp('Session renamed to: ([^<]+)', cast(this, <string>))[1]
       | sort -r timestamp
@@ -657,10 +653,8 @@ codex_sid_for() {
 # not the whole transcript. One super pass over those headers emits id<TAB>cwd;
 # the cwd match is done in the shell so a worktree path with an odd character
 # never has to be interpolated into a super program. Subagent rollouts are
-# dropped by string-matching the stringified payload for "subagent" — older Codex
-# builds omit payload.source entirely, and has(payload.source) would error at
-# schema resolution when the field appears in no header at all (the same trap
-# the isMeta / subtype filters avoid via fields(this)).
+# dropped by string-matching the stringified payload for "subagent", since older
+# Codex builds omit payload.source entirely.
 codex_files_for_cwd() {
   local cwd="$1"
   # A worktree under a symlinked parent (/tmp, /var on macOS) has a logical path
@@ -868,7 +862,7 @@ since_expr() {
     echo "now() - '${v}'::duration"
   else
     # Treat as ISO 8601. Super will error on bad input.
-    echo "cast('${v}', <time>)"
+    echo "cast('${v}', <timestamp>)"
   fi
 }
 
@@ -881,7 +875,7 @@ since_to_epoch() {
   if [[ "$v" =~ ^[0-9]+(\.[0-9]+)?[smhdwy]$ ]]; then
     expr="cast(now() - '$v'::duration, <int64>) / 1000000000"
   else
-    expr="cast(cast('$v', <time>), <int64>) / 1000000000"
+    expr="cast(cast('$v', <timestamp>), <int64>) / 1000000000"
   fi
   local result
   result=$(super -f line -c "$expr")
@@ -912,10 +906,10 @@ since_to_epoch() {
 since_and_cursor_clause() {
   local c=""
   if [[ -n "${SINCE:-}" ]]; then
-    c=" and cast(timestamp, <time>) >= $(since_expr "$SINCE")"
+    c=" and cast(timestamp, <timestamp>) >= $(since_expr "$SINCE")"
   fi
   if [[ -n "${CURSOR_TS:-}" ]]; then
-    c+=" and cast(timestamp, <time>) > cast('$CURSOR_TS', <time>)"
+    c+=" and cast(timestamp, <timestamp>) > cast('$CURSOR_TS', <timestamp>)"
   fi
   echo "$c"
 }
@@ -924,7 +918,7 @@ filter_pipeline_claude() {
   local since_clause
   since_clause="$(since_and_cursor_clause)"
   cat <<EOF
-where type in ['user','assistant'] and not (['isMeta'] in fields(this))${since_clause}
+where type in ['user','assistant'] and not has(this, 'isMeta')${since_clause}
 | put _arr := case
     when typeof(message.content) == <string>
       then [{type: 'text', text: cast(message.content, <string>)}]
@@ -983,7 +977,7 @@ filter_pipeline() {
 
 # Format a {ts, role, text} record stream as readable blocks.
 format_clause() {
-  echo "| values f'{strftime(\"%Y-%m-%d %H:%M\", cast(ts, <time>))}  [{role}]\n{text}\n'"
+  echo "| values f'{strftime(\"%Y-%m-%d %H:%M\", cast(ts, <timestamp>))}  [{role}]\n{text}\n'"
 }
 
 render_historical() {
@@ -1003,14 +997,14 @@ render_historical() {
 # reader actually saw even when a window (--turns) clipped the render.
 last_turn_ts() {
   local file="$1"
-  local where_clause="type in ['user','assistant'] and not (['isMeta'] in fields(this))"
+  local where_clause="type in ['user','assistant'] and not has(this, 'isMeta')"
   if [[ "$SOURCE" == codex ]]; then
     where_clause="type == 'response_item' and payload.type == 'message' and payload.role in ['user','assistant']"
   elif [[ "$SOURCE" == pi ]]; then
     where_clause="type == 'message' and message.role in ['user','assistant']"
   fi
   CURSOR_TS="" SINCE="" super -f line -c "
-    where $where_clause
+    where $where_clause and has(this, 'timestamp')
     | sort -r timestamp
     | head 1
     | values cast(timestamp, <string>)
@@ -1077,10 +1071,10 @@ render_follow() {
 filter_pipeline_with_sid() {
   local since_clause=""
   if [[ -n "${SINCE:-}" ]]; then
-    since_clause=" and cast(timestamp, <time>) >= $(since_expr "$SINCE")"
+    since_clause=" and cast(timestamp, <timestamp>) >= $(since_expr "$SINCE")"
   fi
   cat <<EOF
-where type in ['user','assistant'] and not (['isMeta'] in fields(this))${since_clause}
+where type in ['user','assistant'] and not has(this, 'isMeta')${since_clause}
 | put _arr := case
     when typeof(message.content) == <string>
       then [{type: 'text', text: cast(message.content, <string>)}]
@@ -1095,7 +1089,7 @@ EOF
 format_clause_with_sid() {
   # Short sid (first 8 chars) keeps the prefix readable. Full sid is in the
   # listing if you need to disambiguate.
-  echo "| values f'{strftime(\"%Y-%m-%d %H:%M\", cast(ts, <time>))}  [{role} {sid[0:8]}]\n{text}\n'"
+  echo "| values f'{strftime(\"%Y-%m-%d %H:%M\", cast(ts, <timestamp>))}  [{role} {sid[0:8]}]\n{text}\n'"
 }
 
 # Stream-everything follow: tail -qf all matched files together, interleaved.

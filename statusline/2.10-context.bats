@@ -105,6 +105,15 @@ JSON
   [[ "$output" == "${GREEN}ctx: 80k${RESET}" ]] || { printf '%q\n' "$output"; false; }
 }
 
+@test "falls back when current_usage is null or lacks a count" {
+  local usage
+  for usage in null '{"input_tokens": 5}'; do
+    echo "{\"context_window\": {\"context_window_size\": 1000000, \"current_usage\": $usage, \"used_percentage\": 12}}" > "$CLAUDE_STATUS_INPUT"
+    run render
+    [[ "$output" == *"ctx: 120k"* ]] || { echo "$usage -> $output"; false; }
+  done
+}
+
 @test "empty context shows 0k" {
   echo '{}' > "$CLAUDE_STATUS_INPUT"
   run render

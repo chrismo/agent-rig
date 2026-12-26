@@ -244,7 +244,7 @@ setup() {
 
 @test "resolves an asdf super shim to its installed binary once" {
   local shim="$BATS_TEST_TMPDIR/asdf/shims/super"
-  local actual="$BATS_TEST_TMPDIR/asdf/installs/superdb/0.3.0/bin/super"
+  local actual="$BATS_TEST_TMPDIR/asdf/installs/superdb/0.6.0/bin/super"
   local calls="$BATS_TEST_TMPDIR/asdf-calls"
   mkdir -p "${shim%/*}" "${actual%/*}"
   printf '#!/bin/sh\nexit 99\n' > "$shim"

@@ -27,7 +27,7 @@
 # hooks' silent exit 0.
 
 set -uo pipefail
-export ASDF_SUPERDB_VERSION=0.3.0
+export ASDF_SUPERDB_VERSION=0.6.0
 
 # install.sh links this script into ~/.local/bin, so on a real run $BASH_SOURCE
 # is the symlink. Walk the link chain to the file in the repo — resolving only
@@ -92,10 +92,7 @@ done < "$MANIFEST"
 #
 # A missing settings.json means pi has never been configured here, which is
 # exactly "no packages" — the fresh-machine case this script exists for, not an
-# error. Same for a settings.json with no packages field — which is why the query
-# goes through flatten instead of naming this.packages: against a file input super
-# knows the schema at compile time and rejects a field that is not there, so the
-# straightforward query would refuse a pi install that has never added a package.
+# error. Same for a settings.json with no packages field.
 #
 # A settings.json that exists but cannot be parsed is a different fact, and
 # reading it as "none" fails open — --check would call every manifest package
@@ -105,7 +102,7 @@ done < "$MANIFEST"
 
 have=()
 if [[ -r "$SETTINGS" ]]; then
-  packages_out=$(super -f line -c 'unnest flatten(this) | where key[0]=="packages" | unnest value' "$SETTINGS") ||
+  packages_out=$(super -f line -c 'unnest ok(this.packages) ?? []' "$SETTINGS") ||
     die "could not read packages from $SETTINGS — fix or remove it, then re-run"
   while IFS= read -r pkg; do
     [[ -n "$pkg" ]] && have+=("$pkg")

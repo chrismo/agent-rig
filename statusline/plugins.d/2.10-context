@@ -1,16 +1,15 @@
 #!/bin/bash
 # Segment: context window usage in k tokens, colored green -> yellow -> red
 # between 100k and 200k.
-export ASDF_SUPERDB_VERSION=0.3.0
+export ASDF_SUPERDB_VERSION=0.6.0
 input="${CLAUDE_STATUS_INPUT:-}"
 
 color_reset="\033[2;37m"
 
-# super errors on a missing field, so a failed lookup falls through to the fallback.
-tokens=$(super -f line -c 'values context_window.current_usage.input_tokens + context_window.current_usage.cache_creation_input_tokens + context_window.current_usage.cache_read_input_tokens' "$input" 2>/dev/null)
+tokens=$(super -f line -c 'values ok(context_window.current_usage.input_tokens + context_window.current_usage.cache_creation_input_tokens + context_window.current_usage.cache_read_input_tokens) ?? 0' "$input" 2>/dev/null)
 if [[ -z "$tokens" || "$tokens" == "0" ]]; then
-  window_size=$(super -f line -c 'values context_window.context_window_size' "$input" 2>/dev/null)
-  percent=$(super -f line -c 'values context_window.used_percentage' "$input" 2>/dev/null)
+  window_size=$(super -f line -c 'values ok(context_window.context_window_size) ?? 0' "$input" 2>/dev/null)
+  percent=$(super -f line -c 'values ok(context_window.used_percentage) ?? 0' "$input" 2>/dev/null)
   percent=${percent:-0}
   tokens=$(( ${window_size:-0} * ${percent%.*} / 100 ))
 fi

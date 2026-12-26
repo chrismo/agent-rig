@@ -1,5 +1,5 @@
 #!/bin/bash
-export ASDF_SUPERDB_VERSION=0.3.0
+export ASDF_SUPERDB_VERSION=0.6.0
 
 # NOTE: Target Bash 3.2 compatibility (macOS default).
 # Avoid: ${var,,}, ${var^^}, local -n, associative arrays, etc.
@@ -16,7 +16,7 @@ export ASDF_SUPERDB_VERSION=0.3.0
 # }
 
 # One file per run: sessions sharing a path read each other's input.
-# Keep the .json extension: super 0.4.0 can't detect the format without it.
+# Keep the .json extension: super can't detect the format without it.
 read_claude_input() {
   local dir
   dir=$(mktemp -d "${TMPDIR:-/tmp}/claude-status-input.XXXXXX")

@@ -136,6 +136,13 @@ EOF
   [[ "$output" == *"shadow"* ]]
 }
 
+@test "says nothing about shadowing when claude.json lists no projects" {
+  engine_present
+  echo '{"theme":"dark"}' > "$AGENT_RIG_CLAUDE_JSON"
+  run "$I"
+  [[ "$output" != *"shadow"* ]]
+}
+
 # --- the store -----------------------------------------------------------
 
 @test "says the store does not exist yet rather than reporting zero facts" {

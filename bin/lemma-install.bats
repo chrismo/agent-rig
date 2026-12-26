@@ -241,6 +241,18 @@ EOF
   [[ "$output" == *"mcp remove"* ]]
 }
 
+@test "says nothing about shadowing when claude.json lists no projects" {
+  stub cargo
+  stub claude
+  pretend_cloned
+  pretend_built
+  echo '{"theme":"dark"}' > "$AGENT_RIG_CLAUDE_JSON"
+
+  run "$I"
+  [ "$status" -eq 0 ]
+  [[ "$output" != *"mcp remove"* ]]
+}
+
 @test "says nothing about shadowing when there is no project-scoped entry" {
   stub cargo
   stub claude

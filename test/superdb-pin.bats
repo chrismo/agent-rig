@@ -32,3 +32,11 @@ super_scripts() {
   done < <(super_scripts)
   ((${#bad[@]} == 0)) || { printf 'not pinned before first use: %s\n' "${bad[@]}"; false; }
 }
+
+@test "every pin is 0.6.0" {
+  local pins
+  pins=$(git -C "$ROOT" grep -E '^\s*export ASDF_SUPERDB_VERSION=' -- bin hooks statusline install.sh shell lib)
+  [[ -n "$pins" ]]
+  run grep -v '=0\.6\.0$' <<<"$pins"
+  [[ -z "$output" ]] || { echo "$output"; false; }
+}

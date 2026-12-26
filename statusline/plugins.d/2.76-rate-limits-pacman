@@ -5,7 +5,7 @@
 #   mood — one emoji reflecting the worse of 5h/7d
 #   bar  — N-cell track: ● used, ◇ on-pace, ◉ when both at the same slot, · empty
 #   dur  — largest single unit (4d9h32m → 4d, 1h45m → 1h)
-export ASDF_SUPERDB_VERSION=0.3.0
+export ASDF_SUPERDB_VERSION=0.6.0
 
 input="${CLAUDE_STATUS_INPUT:-}"
 
@@ -123,7 +123,7 @@ format_largest() {
   local field=$1
   local result
   result=$(super -f line -c "
-    put d := cast(${field}.resets_at * 1000000000, <time>) - now()
+    put d := cast(${field}.resets_at * 1000000000, <timestamp>) - now()
     | values case
         when d >= 1m then regexp('^[0-9]+[a-z]', cast(bucket(d, 1m), <string>))[0]
         else              'now'

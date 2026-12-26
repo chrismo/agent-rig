@@ -19,7 +19,7 @@
 # Requires: super (SuperDB), grdy, python3.
 
 set -euo pipefail
-export ASDF_SUPERDB_VERSION=0.3.0
+export ASDF_SUPERDB_VERSION=0.6.0
 shopt -s nullglob
 
 usage() {
@@ -65,12 +65,6 @@ super() {
 
 search_claude_projects() {
   # Search Claude Code's ~/.claude/projects/*/*.jsonl transcripts.
-  #
-  # Every optional field is tested through fields(this) rather than has():
-  # super resolves a bare field reference at compile time against the input
-  # types it has inferred so far, and errors "no such field" when no record it
-  # has read carries that name. isCompactSummary appears only on a compact
-  # boundary, so most transcripts never mention it.
   local term days projects_dir
   term="$(sq_escape "$1")" days="$2" projects_dir="$3"
   local files=("$projects_dir"/*/*.jsonl)
@@ -78,15 +72,15 @@ search_claude_projects() {
 
   super -j -c "
     where type=='user'
-      and not (['isMeta'] in fields(this))
-      and not (['isCompactSummary'] in fields(this))
-      and ['cwd'] in fields(this)
-      and ['sessionId'] in fields(this)
+      and not has(this, 'isMeta')
+      and not has(this, 'isCompactSummary')
+      and has(this, 'cwd')
+      and has(this, 'sessionId')
       and typeof(message.content) == <string>
-      and cast(timestamp, <time>) >= now() - '${days}d'::duration
+      and cast(timestamp, <timestamp>) >= now() - '${days}d'::duration
       and grep('(?i)${term}', cast(message.content, <string>))
     | values {
-        date: strftime('%Y-%m-%d %H:%M', cast(timestamp, <time>)),
+        date: strftime('%Y-%m-%d %H:%M', cast(timestamp, <timestamp>)),
         source: 'claude',
         project: split(cwd, '/')[-1],
         sessionId,
@@ -102,10 +96,10 @@ search_pi_sessions() {
   [[ ${#files[@]} -eq 0 ]] && return 0
 
   python3 - "${files[@]}" <<'PY' | super -j -c "
-    where cast(timestamp, <time>) >= now() - '${days}d'::duration
+    where cast(timestamp, <timestamp>) >= now() - '${days}d'::duration
       and grep('(?i)${term}', prompt)
     | values {
-        date: strftime('%Y-%m-%d %H:%M', cast(timestamp, <time>)),
+        date: strftime('%Y-%m-%d %H:%M', cast(timestamp, <timestamp>)),
         source: 'pi',
         project,
         sessionId,
@@ -183,7 +177,7 @@ agent_search_main() {
   fi
 
   printf '%s\n%s\n' "$claude_rows" "$pi_rows" |
-    super -j -c "where ['date'] in fields(this) | sort -r date" - | grdy
+    super -j -c "where has(this, 'date') | sort -r date" - | grdy
 }
 
 # Allow bats to source this file (for unit-testing the search_* functions)

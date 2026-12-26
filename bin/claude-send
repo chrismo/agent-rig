@@ -42,7 +42,7 @@
 # Requires: nc, shasum, super (SuperDB, for all JSON parse and encode).
 
 set -uo pipefail
-export ASDF_SUPERDB_VERSION=0.3.0
+export ASDF_SUPERDB_VERSION=0.6.0
 
 SESSIONS_DIR="${CLAUDE_SESSIONS_META_DIR:-$HOME/.claude/sessions}"
 SELF_SOCK="${CLAUDE_CODE_MESSAGING_SOCKET:-}"
@@ -377,8 +377,7 @@ cmd_ask() {
 
   # Attribution is a text wrapper inside content, not a field. Strip it so
   # callers get the answer rather than protocol furniture.
-  super -f line -c 'values {...{message:{role:"",content:""}}, ...this}
-                    | values message.content' "$reply_file" 2>/dev/null \
+  super -i json -f line -c 'values ok(message.content) ?? ""' "$reply_file" 2>/dev/null \
     | sed -e '/^<cross-session-message/d' -e '/^<\/cross-session-message>/d' \
     | sed -e '/./,$!d'
 }

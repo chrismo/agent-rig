@@ -84,7 +84,7 @@ Drop any executable into `plugins.d/` to add a segment. The script receives `CLA
 
 Override the plugin directory with `STATUSLINE_PLUGIN_DIR` env var.
 
-Requires `super` (`brew install superdb/tap/super`).
+Requires `super` 0.6.0 (`brew install super`).
 
 ### `hooks/`
 
@@ -195,7 +195,7 @@ Prerequisites: [SuperDB](https://superdb.org) for the statusline.
 
 ```bash
 # Install super
-brew install superdb/tap/super
+brew install super   # 0.6.0 or newer
 
 # Clone and run the installer
 git clone https://github.com/chrismo/agent-rig.git

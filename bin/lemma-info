@@ -22,7 +22,7 @@
 # diagnoses; it never gates.
 
 set -uo pipefail
-export ASDF_SUPERDB_VERSION=0.3.0
+export ASDF_SUPERDB_VERSION=0.6.0
 
 # Same defaults as bin/lemma-install and hooks/lemma-brief.sh. They are pinned
 # to each other by bin/lemma-install.bats — a disagreement here would report a
@@ -92,9 +92,10 @@ report_registration() {
   # time; it is worth repeating here because it can be added later by anything.
   local shadowed
   shadowed=$(super -f line -c '
-    unnest flatten(this.projects)
-    | where key[1] == "mcpServers" and key[2] == "lemmalog"
-    | values key[0]
+    where has(this, "projects")
+    | unnest flatten(this.projects)
+    | where path[1] == "mcpServers" and path[2] == "lemmalog"
+    | values path[0]
   ' "$CLAUDE_JSON" 2>/dev/null | sort -u) || shadowed=""
 
   if [[ -n "$shadowed" ]]; then

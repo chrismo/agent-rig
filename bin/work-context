@@ -7,7 +7,7 @@
 
 set -euo pipefail
 
-export ASDF_SUPERDB_VERSION=0.4.0
+export ASDF_SUPERDB_VERSION=0.6.0
 
 # Colors
 BOLD='\033[1m'
@@ -42,18 +42,21 @@ if [[ -n "$wc_config" ]] && [[ -f "$wc_config" ]]; then
         repos_to_check+=("${repo/#\~/$HOME}")
     done < <(super -f line -c "unnest repos" "$wc_config" 2>/dev/null)
 
+    # -dynamic: static checking of .sup input rejects a field the file lacks,
+    # even inside ok().
+
     # Read standup script (optional field)
-    standup_script=$(super -f line -c "values coalesce(ok(this.standup_script), '')" "$wc_config")
+    standup_script=$(super -dynamic -f line -c "values coalesce(ok(this.standup_script), '')" "$wc_config")
     standup_script="${standup_script/#\~/$HOME}"
 
     # Read timezone offset (optional field)
-    tz_offset_hours=$(super -f line -c "values coalesce(ok(this.tz_offset_hours), -6)" "$wc_config")
+    tz_offset_hours=$(super -dynamic -f line -c "values coalesce(ok(this.tz_offset_hours), -6)" "$wc_config")
 
     # Read github_orgs array (optional). stderr is left visible: nothing
     # ordinary reaches it, so anything that does is worth seeing.
     while IFS= read -r org; do
         [[ -n "$org" ]] && github_orgs+=("$org")
-    done < <(super -f line -c "unnest coalesce(ok(this.github_orgs), [])" "$wc_config")
+    done < <(super -dynamic -f line -c "unnest coalesce(ok(this.github_orgs), [])" "$wc_config")
 fi
 
 # Fallback defaults if no config or empty repos

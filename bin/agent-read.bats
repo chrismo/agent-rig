@@ -385,6 +385,18 @@ EOF
   [[ "$output" != *"bare-hello"* ]]
 }
 
+@test "--new stores no cursor for a session whose turns carry no timestamp" {
+  # A missing field is an error value with exit 0, so it could be saved as the cursor.
+  wt=$(make_worktree wt1)
+  sid="dddd0000-1111-2222-3333-999999999999"
+  file=$(write_session_bare "$wt" "$sid")
+  sed -i.bak -E 's/,?"timestamp":"[^"]*"//' "$file"
+  [[ "$(<"$file")" != *timestamp* ]]
+  export CLAUDE_CODE_SESSION_ID="aaaaaaaa-9999-9999-9999-aaaaaaaaaaaa"
+  run "$POD" --session "$sid" --new "$wt"
+  ! grep -rqs 'error(' "$AGENT_READ_CURSOR_DIR"
+}
+
 # ── SuperDB content-coercion quirk regression ──────────────────────────────────
 
 @test "renders session whose only turn has string-typed message.content (SuperDB switch+unnest quirk)" {

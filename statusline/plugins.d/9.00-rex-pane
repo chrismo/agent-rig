@@ -1,7 +1,7 @@
 #!/usr/bin/env bash5
 # Prints nothing. /rename fires no hook but does refresh the statusline, so this carries it to Rex.
 # No fallback input path: a shared file can hold another session's input and rename this pane.
-export ASDF_SUPERDB_VERSION=0.4.0
+export ASDF_SUPERDB_VERSION=0.6.0
 [[ -n "${REX_BLOCK:-}" && -n "${CLAUDE_STATUS_INPUT:-}" ]] || exit 0
 [[ -n "$(super -f line -c 'coalesce(session_name, "")' "$CLAUDE_STATUS_INPUT" 2>/dev/null)" ]] || exit 0
 rex-pane-name --claude < "$CLAUDE_STATUS_INPUT" > /dev/null 2>&1
