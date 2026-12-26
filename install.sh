@@ -29,7 +29,8 @@ mkdir -p "$CLAUDE_DIR"
 # Check if super is installed
 if ! command -v super &>/dev/null; then
   echo "Error: 'super' command not found. Please install it first:"
-  echo "  brew install super"
+  echo "  asdf plugin add superdb https://github.com/chrismo/asdf-superdb.git"
+  echo "  asdf install superdb 0.6.0"
   exit 1
 fi
 

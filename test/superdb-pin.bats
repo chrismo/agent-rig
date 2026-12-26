@@ -40,3 +40,15 @@ super_scripts() {
   run grep -v '=0\.6\.0$' <<<"$pins"
   [[ -z "$output" ]] || { echo "$output"; false; }
 }
+
+@test "without super, the scripts say to install it with asdf" {
+  local bare="$BATS_TEST_TMPDIR/bin" script
+  mkdir -p "$bare" "$BATS_TEST_TMPDIR/home"
+  printf '#!/bin/sh\n' > "$bare/pi"
+  chmod +x "$bare/pi"
+  for script in install.sh bin/pi-sync; do
+    run env HOME="$BATS_TEST_TMPDIR/home" PATH="$bare:/usr/bin:/bin" "$BASH" "$ROOT/$script"
+    [[ "$status" -eq 1 ]]
+    [[ "$output" == *"asdf install superdb 0.6.0"* ]] || { echo "$script: $output"; false; }
+  done
+}

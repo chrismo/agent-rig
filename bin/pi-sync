@@ -68,7 +68,8 @@ if ! command -v pi &>/dev/null; then
   npm install -g @earendil-works/pi-coding-agent"
 fi
 command -v super &>/dev/null || die "super not found. Install it first:
-  brew install super"
+  asdf plugin add superdb https://github.com/chrismo/asdf-superdb.git
+  asdf install superdb 0.6.0"
 [[ -f "$MANIFEST" ]] || die "manifest not found at $MANIFEST"
 
 # --- what the manifest asks for ------------------------------------------

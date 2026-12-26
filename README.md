@@ -84,7 +84,7 @@ Drop any executable into `plugins.d/` to add a segment. The script receives `CLA
 
 Override the plugin directory with `STATUSLINE_PLUGIN_DIR` env var.
 
-Requires `super` 0.6.0 (`brew install super`).
+Requires `super` 0.6.0, installed with [asdf-superdb](https://github.com/chrismo/asdf-superdb) (see [Install](#install)). The scripts pin their version through asdf, which a Homebrew `super` ignores.
 
 ### `hooks/`
 
@@ -195,7 +195,9 @@ Prerequisites: [SuperDB](https://superdb.org) for the statusline.
 
 ```bash
 # Install super
-brew install super   # 0.6.0 or newer
+asdf plugin add superdb https://github.com/chrismo/asdf-superdb.git
+asdf install superdb 0.6.0
+asdf set --home superdb 0.6.0
 
 # Clone and run the installer
 git clone https://github.com/chrismo/agent-rig.git
